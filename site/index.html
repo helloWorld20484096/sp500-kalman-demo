@@ -59,7 +59,7 @@
     background:linear-gradient(90deg,var(--teal) var(--w),#142033 var(--w));vertical-align:middle}
   td.score small{color:var(--muted);margin-left:4px}
   td.price{text-align:right;font-variant-numeric:tabular-nums}
-  .section-title{font-size:18px;margin:30px 0 6px}
+  .section-title{font-size:24px;line-height:1.3;margin:30px 0 6px}
   .section-sub{color:var(--muted);font-size:13px;margin:0 0 12px}
   .perf{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
   @media(max-width:700px){.perf{grid-template-columns:repeat(2,1fr)}}
@@ -71,7 +71,7 @@
   .status.ok{border-color:#1f4b48;background:#0c2322;color:#5eead4}
   .status.expired{border-color:#5a2a2a;background:#1c0f12;color:#fca5a5}
   .warn{margin-top:26px;border:1px solid #5a2a2a;background:#1c0f12;border-radius:16px;padding:18px 20px}
-  .warn h3{margin:0 0 8px;color:#fca5a5;font-size:15px}
+  .warn h3{margin:0 0 8px;color:#fca5a5;font-size:19px;line-height:1.3}
   .warn p{margin:6px 0;color:#d9b6b6;font-size:13.5px;line-height:1.7}
   ul.plain{margin:8px 0 0;padding-left:18px;color:var(--muted);font-size:14px;line-height:1.85}
   ul.plain b{color:var(--ink)}
@@ -111,7 +111,7 @@
     .ticker{font-size:clamp(40px,15vw,56px)}
     .scoreline b{font-size:34px}
     .perf{grid-template-columns:repeat(2,1fr)}
-    .section-title{margin-top:26px}
+    .section-title{margin-top:26px;font-size:21px}
     .picks-table thead{display:none}
     .picks-table,.picks-table tbody,.picks-table tr,.picks-table td{display:block;width:100%}
     .picks-table tr{display:grid;
@@ -147,7 +147,7 @@
     <span class="pill">本週有效期：2026-11-30 至 2026-12-06</span>
     <span class="pill">每週再平衡 · 7 日有效</span>
     <span class="pill">38 個價量特徵</span>
-    <span class="pill">產生時間：2026-11-30 23:40 UTC</span>
+    <span class="pill">產生時間：2026-11-30 23:42 UTC</span>
   </div>
   <div id="validity-status" class="status">檢查本週有效期…</div>
   <p class="section-sub" style="margin-top:10px">網站每週更新一次；你喺呢 7 日內任何一日到訪，都會見到同一組「本週排名」。模型唔係每日換股。</p>
@@ -251,7 +251,7 @@
 
   <footer>
     資料來源：Yahoo Finance 價格（經 yfinance）、iShares IWV 現時成分、fja05680 標普 500 歷史成分。模型：池化自適應 Kalman Filter（隨機遊走係數、創新基礎 q/r 調節）。
-    產生時間：2026-11-30 23:40 UTC。本頁為靜態研究示範，不提供即時報價，亦不執行交易。
+    產生時間：2026-11-30 23:42 UTC。本頁為靜態研究示範，不提供即時報價，亦不執行交易。
   </footer>
 </div>
 <script>
