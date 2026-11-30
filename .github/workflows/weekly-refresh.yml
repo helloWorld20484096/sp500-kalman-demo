@@ -1,0 +1,68 @@
+name: weekly-refresh
+
+on:
+  schedule:
+    # Friday 23:00 UTC (07:00 Saturday HKT), after the US close
+    - cron: "0 23 * * 5"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Fetch S&P 500 constituents and current prices
+        run: |
+          python scripts/fetch_sp500_data.py constituents
+          python scripts/fetch_sp500_data.py prices
+
+      - name: Fetch recovered past-member prices
+        run: python scripts/fetch_sp500_past_members.py
+
+      - name: Build combined universe and weekly features
+        env:
+          PRICE_START: "1994-06-01"
+          SP500_PRICE_FILE: data/derived/sp500_combined_prices.parquet
+          SP500_UNIVERSE_FILE: data/derived/sp500_universe_all_pit.parquet
+          SP500_FEATURE_SUFFIX: _combined
+        run: |
+          python -m analysis.sp500_combined
+          python -m analysis.sp500_price_features
+
+      - name: Generate Cantonese picks site
+        run: python -m analysis.generate_picks
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
