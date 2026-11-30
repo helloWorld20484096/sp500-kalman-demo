@@ -27,11 +27,7 @@ from analysis.futu_weekly_reg_backtest import (
     CAPITAL_HKD, HKD_USD, HOLD_START, HOLD_END, OUTDIR, weekly_panel,
     engine, metrics,
 )
-
-ALPHA = 0.05
-R0, Q0 = 0.0025, 1e-6
-R_FLOOR, Q_FLOOR = 1e-6, 1e-10
-P0 = 10.0
+from analysis.adaptive_kalman import ALPHA, Q0, R0, Q_MIN, R_MIN, P0, replay
 
 
 def panel():
@@ -46,39 +42,9 @@ def panel():
 
 
 def kalman_predict(f, valid):
-    beta = np.zeros(len(MODEL_FEATURES) + 1)
-    P = np.eye(len(beta)) * P0
-    r, q = R0, Q0
-    records = []
-    dates = sorted(f["date"].unique())
-    for s in dates:
-        day = f[f["date"] == s]
-        if len(day) < 50:
-            continue
-        X = np.column_stack([np.ones(len(day)), day[MODEL_FEATURES].to_numpy(float)])
-        y = day["fwd_ret"].to_numpy(float)
-        # winsorize y cross-sectionally
-        lo, hi = np.quantile(y, [0.01, 0.99])
-        yw = np.clip(y, lo, hi)
-        # predict
-        pred = X @ beta
-        if pd.Timestamp(s) >= HOLD_START:
-            records.append(pd.DataFrame({"date": pd.Timestamp(s), "ticker": day["ticker"].to_numpy(),
-                                         "pred": pred}))
-        # adapt r from prior innovations
-        e = yw - pred
-        r = float(np.clip((1 - ALPHA) * r + ALPHA * np.mean(e ** 2), R_FLOOR, 1.0))
-        # information-form update
-        Pt = P + q * np.eye(len(beta))
-        A = np.linalg.inv(Pt + 1e-9 * np.eye(len(beta)))
-        A_post = A + (X.T @ X) / r
-        b = A @ beta + (X.T @ yw) / r
-        P_post = np.linalg.inv(A_post + 1e-9 * np.eye(len(beta)))
-        beta_post = P_post @ b
-        dbeta = beta_post - beta
-        q = float(np.clip((1 - ALPHA) * q + ALPHA * np.mean(dbeta ** 2), Q_FLOOR, 1e-2))
-        beta, P = beta_post, P_post
-    return pd.concat(records, ignore_index=True)
+    _, history, preds = replay(f, MODEL_FEATURES, prediction_start=HOLD_START)
+    history.to_parquet(OUTDIR / "kalman_qr_history.parquet", index=False)
+    return preds
 
 
 def plot(eq0, eq10, m0, m10, path):

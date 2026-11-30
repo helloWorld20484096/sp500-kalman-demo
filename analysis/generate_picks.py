@@ -13,7 +13,8 @@ import pandas as pd
 
 from analysis import config
 from analysis.sp500_price_features import MODEL_FEATURES
-from analysis.futu_weekly_kalman_backtest import ALPHA, Q0, R0, R_FLOOR, Q_FLOOR, P0, panel
+from analysis.futu_weekly_kalman_backtest import panel
+from analysis.adaptive_kalman import replay, predict_cross_section
 
 SITE = config.REPO / "site"
 TEMPLATE = SITE / "template.html"
@@ -22,41 +23,19 @@ PERF = SITE / "kalman_perf.json"
 
 
 def replay_state(f: pd.DataFrame):
-    d = len(MODEL_FEATURES) + 1
-    beta, P, r, q = np.zeros(d), np.eye(d) * P0, R0, Q0
-    for s in sorted(f["date"].unique()):
-        day = f[f["date"] == s]
-        if len(day) < 50:
-            continue
-        X = np.column_stack([np.ones(len(day)), day[MODEL_FEATURES].to_numpy(float)])
-        y = day["fwd_ret"].to_numpy(float)
-        lo, hi = np.quantile(y, [0.01, 0.99])
-        yw = np.clip(y, lo, hi)
-        pred = X @ beta
-        e = yw - pred
-        r = float(np.clip((1 - ALPHA) * r + ALPHA * np.mean(e ** 2), R_FLOOR, 1.0))
-        Pt = P + q * np.eye(d)
-        A = np.linalg.inv(Pt + 1e-9 * np.eye(d))
-        A_post = A + (X.T @ X) / r
-        b = A @ beta + (X.T @ yw) / r
-        P_post = np.linalg.inv(A_post + 1e-9 * np.eye(d))
-        beta_post = P_post @ b
-        dbeta = beta_post - beta
-        q = float(np.clip((1 - ALPHA) * q + ALPHA * np.mean(dbeta ** 2), Q_FLOOR, 1e-2))
-        beta, P = beta_post, P_post
-    return beta
+    state, _, _ = replay(f, MODEL_FEATURES)
+    return state
 
 
 def latest_picks(n: int = 5) -> tuple[str, list[dict]]:
     f, _, _, _, _ = panel()
-    beta = replay_state(f)
+    state = replay_state(f)
     feats = pd.read_parquet(config.DERIVED / "sp500_price_features_combined.parquet")
     latest = feats["date"].max()
     day = feats[feats["date"] == latest].copy()
     for c in MODEL_FEATURES:
         day[c] = day[c].fillna(0.5)
-    X = np.column_stack([np.ones(len(day)), day[MODEL_FEATURES].to_numpy(float)])
-    day["score"] = X @ beta
+    day["score"] = predict_cross_section(state, day, MODEL_FEATURES)
     day["score_pct"] = day["score"].rank(pct=True) * 100
     day = day.sort_values("score", ascending=False).head(n)
 

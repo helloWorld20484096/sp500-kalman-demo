@@ -87,7 +87,7 @@
     <span class="pill">本週有效期：2026-11-30 至 2026-12-06</span>
     <span class="pill">每週再平衡 · 7 日有效</span>
     <span class="pill">38 個價量特徵</span>
-    <span class="pill">產生時間：2026-11-30 15:38 UTC</span>
+    <span class="pill">產生時間：2026-11-30 17:11 UTC</span>
   </div>
   <div id="validity-status" class="status">檢查本週有效期…</div>
   <p class="section-sub" style="margin-top:10px">網站每週更新一次；你喺呢 7 日內任何一日到訪，都會見到同一組「本週排名」。模型唔係每日換股。</p>
@@ -109,7 +109,7 @@
       <div class="kicker">模型如何運作</div>
       <ul class="plain">
         <li><b>狀態：</b>特徵係數 β<sub>t</sub> 隨時間隨機遊走。</li>
-        <li><b>更新：</b>每週用橫截面回報更新，q / r 自動調節。</li>
+        <li><b>更新：</b>每週用橫截面回報更新；q / r 用 innovation（預測誤差）同協方差匹配自動調節，並設上下限防止爆走。</li>
         <li><b>選股：</b>按預測分數排序，模型原本只買第 1 名；網站展示頭 5 名供參考。</li>
         <li><b>執行：</b>週五收市出訊號，下週一開市買入，持有 5 個交易日。</li>
       </ul>
@@ -140,27 +140,27 @@
         </tr>
 <tr class="">
           <td class="rank">3</td>
-          <td class="ticker">TRGP</td>
-          <td class="name">Targa Resources</td>
-          <td class="sector">Energy</td>
+          <td class="ticker">SJM</td>
+          <td class="name">J.M. Smucker Company (The)</td>
+          <td class="sector">Consumer Staples</td>
           <td class="score"><span class="bar" style="--w:99.6%"></span>99.6<small>百分位</small></td>
-          <td class="price">US$280.55</td>
+          <td class="price">US$126.86</td>
         </tr>
 <tr class="">
           <td class="rank">4</td>
-          <td class="ticker">UNP</td>
-          <td class="name">Union Pacific Corporation</td>
-          <td class="sector">Industrials</td>
+          <td class="ticker">SRE</td>
+          <td class="name">Sempra</td>
+          <td class="sector">Utilities</td>
           <td class="score"><span class="bar" style="--w:99.4%"></span>99.4<small>百分位</small></td>
-          <td class="price">US$297.89</td>
+          <td class="price">US$79.05</td>
         </tr>
 <tr class="">
           <td class="rank">5</td>
-          <td class="ticker">JBL</td>
-          <td class="name">Jabil</td>
-          <td class="sector">Information Technology</td>
+          <td class="ticker">TAP</td>
+          <td class="name">Molson Coors Beverage Company</td>
+          <td class="sector">Consumer Staples</td>
           <td class="score"><span class="bar" style="--w:99.2%"></span>99.2<small>百分位</small></td>
-          <td class="price">US$235.91</td>
+          <td class="price">US$40.40</td>
         </tr>
       </tbody>
     </table>
@@ -169,7 +169,7 @@
   <h2 class="section-title">探索性回測參考</h2>
   <p class="section-sub">HK$100 萬、Futu 費用、每週換股、開市對開市；<b>只係探索性結果，未經預先註冊驗證</b>。</p>
   <div class="card">
-    <div class='perf'><div><b>82.5%</b><span>CAGR（探索性回測）</span></div><div><b>1.33</b><span>Sharpe</span></div><div><b>-25.5%</b><span>最大回撤</span></div><div><b>HK$1,867,288</b><span>HK$100 萬回測期末</span></div></div>
+    <div class='perf'><div><b>87.1%</b><span>CAGR（探索性回測）</span></div><div><b>1.55</b><span>Sharpe</span></div><div><b>-21.4%</b><span>最大回撤</span></div><div><b>HK$1,916,748</b><span>HK$100 萬回測期末</span></div></div>
     <p class="section-sub" style="margin-top:14px">回測期：2025-11 至 2026-11。被動基準（標普 500 等權）同期 CAGR 約 14.7%、Sharpe 1.47；模型 Sharpe 低於基準。</p>
   </div>
 
@@ -182,7 +182,7 @@
 
   <footer>
     資料來源：Yahoo Finance 價格（經 yfinance）、iShares IWV 現時成分、fja05680 標普 500 歷史成分。模型：池化自適應 Kalman Filter（隨機遊走係數、創新基礎 q/r 調節）。
-    產生時間：2026-11-30 15:38 UTC。本頁為靜態研究示範，不提供即時報價，亦不執行交易。
+    產生時間：2026-11-30 17:11 UTC。本頁為靜態研究示範，不提供即時報價，亦不執行交易。
   </footer>
 </div>
 <script>
