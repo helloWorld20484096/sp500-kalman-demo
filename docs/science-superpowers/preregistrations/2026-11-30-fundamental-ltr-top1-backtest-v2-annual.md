@@ -1,6 +1,6 @@
 # Pre-registration v2: Fundamental LTR top-1 daily long (annual statements, max yfinance period)
 
-**Frozen at commit:** <pending freeze>
+**Frozen at commit:** 10124ac30bc8e0812b1458f9d16605845151f9f2
 **Supersedes:** docs/science-superpowers/preregistrations/2026-11-30-fundamental-ltr-top1-backtest.md (v1; not executed — frozen TTM feature rules were infeasible on available data: Yahoo statements provide only 3–8 quarters per ticker, so TTM features exist only from ~2026-02).
 **Question doc:** docs/science-superpowers/questions/2026-11-30-fundamental-ltr-top1-backtest.md
 **Plan v2:** docs/science-superpowers/plans/2026-11-30-fundamental-ltr-top1-backtest-v2-annual.md
