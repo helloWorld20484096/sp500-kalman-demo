@@ -1,4 +1,6 @@
 name: weekly-refresh
+# Full weekly rebuild: data -> features -> Kalman picks -> GitHub Pages
+
 
 on:
   schedule:
