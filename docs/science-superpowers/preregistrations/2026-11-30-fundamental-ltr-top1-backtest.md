@@ -1,6 +1,6 @@
 # Pre-registration: Fundamental LTR top-1 daily long, net of costs (S&P 500, 2022–2026)
 
-**Frozen at commit:** <pending freeze>
+**Frozen at commit:** ec5a4dbd51ccbd3594c2b3c8ebfed86e336ca4db
 **Question doc:** docs/science-superpowers/questions/2026-11-30-fundamental-ltr-top1-backtest.md
 **Analysis plan:** docs/science-superpowers/plans/2026-11-30-fundamental-ltr-top1-backtest.md
 
