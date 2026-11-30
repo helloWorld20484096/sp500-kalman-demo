@@ -70,8 +70,10 @@ def update_week(state: KFState, X: np.ndarray, y: np.ndarray,
 
 
 def _day_matrix(day: pd.DataFrame, feature_cols: list[str]):
-    X = np.column_stack([np.ones(len(day)), day[feature_cols].to_numpy(float)])
+    X = np.column_stack([np.ones(len(day)), day[feature_cols].fillna(0.5).to_numpy(float)])
     y = day["fwd_ret"].to_numpy(float)
+    mask = np.isfinite(y)
+    X, y = X[mask], y[mask]
     lo, hi = np.quantile(y, [0.01, 0.99])
     return X, np.clip(y, lo, hi)
 
