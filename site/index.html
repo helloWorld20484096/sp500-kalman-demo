@@ -2,9 +2,11 @@
 <html lang="zh-Hant-HK">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080e19">
 <meta name="robots" content="noindex,nofollow">
 <title>美股每週選股示範｜Kalman 模型</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080e19'/%3E%3Cpath d='M18 46V18h7v12l12-12h9L32 32l15 14h-9L25 34v12z' fill='%232dd4bf'/%3E%3C/svg%3E">
 <meta name="description" content="用自適應 Kalman Filter 對標普 500 股票做每週排名，只供研究及教育用途，並非投資建議。">
 <style>
   :root{
@@ -75,6 +77,64 @@
   ul.plain b{color:var(--ink)}
   footer{margin-top:34px;color:#7f92b3;font-size:12px;line-height:1.8}
   a{color:var(--teal)}
+  /* ---- mobile / UX refinements ---- */
+  html{scroll-behavior:smooth}
+  body{padding-bottom:env(safe-area-inset-bottom)}
+  .wrap{padding:24px 16px 56px}
+  .jump{display:flex;gap:8px;overflow-x:auto;margin:18px 0 0;padding:2px 0 4px;
+    scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .jump::-webkit-scrollbar{display:none}
+  .jump a{flex:0 0 auto;font-size:12.5px;padding:9px 13px;border:1px solid var(--line);
+    border-radius:999px;color:var(--muted);text-decoration:none;background:#0b1424;
+    min-height:38px;display:inline-flex;align-items:center}
+  .jump a:active{background:#13203a}
+  .btn{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:10px 16px;
+    border-radius:12px;border:1px solid #1f4b48;background:#0c2322;color:#7ee7d8;
+    font-size:13.5px;font-weight:600;cursor:pointer}
+  .btn:active{transform:translateY(1px)}
+  .btn:focus-visible,.jump a:focus-visible,summary:focus-visible{
+    outline:2px solid var(--teal);outline-offset:2px}
+  details.method>summary{cursor:pointer;list-style:none;display:flex;align-items:center;
+    justify-content:space-between;gap:10px;font-weight:700;font-size:15px;min-height:44px}
+  details.method>summary::-webkit-details-marker{display:none}
+  details.method>summary:after{content:"＋";color:var(--teal);font-size:20px;line-height:1}
+  details.method[open]>summary:after{content:"－"}
+  .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  @media(max-width:700px){
+    .wrap{padding:20px 13px 48px}
+    h1{font-size:clamp(27px,8.6vw,38px);margin:16px 0 8px}
+    .sub{font-size:14.5px}
+    .meta{gap:7px;margin-top:14px}
+    .pill{font-size:11.5px;padding:6px 10px}
+    .card{padding:18px;border-radius:15px}
+    .grid{gap:14px;margin-top:22px}
+    .ticker{font-size:clamp(40px,15vw,56px)}
+    .scoreline b{font-size:34px}
+    .perf{grid-template-columns:repeat(2,1fr)}
+    .section-title{margin-top:26px}
+    .picks-table thead{display:none}
+    .picks-table,.picks-table tbody,.picks-table tr,.picks-table td{display:block;width:100%}
+    .picks-table tr{display:grid;
+      grid-template-columns:48px minmax(0,1fr) auto;
+      grid-template-areas:"rank ticker price" "rank name price" "rank sector sector" "rank score score";
+      gap:2px 10px;padding:14px 0;border-bottom:1px solid var(--line)}
+    .picks-table tr:last-child{border-bottom:0}
+    .picks-table td{border:0;padding:0;font-size:13px}
+    .picks-table td.rank{grid-area:rank;font-size:18px;align-self:start;color:var(--muted)}
+    .picks-table td.ticker{grid-area:ticker;font-size:16px}
+    .picks-table td.name{grid-area:name;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .picks-table td.price{grid-area:price;text-align:right;font-size:13.5px}
+    .picks-table td.sector{grid-area:sector;font-size:12px}
+    .picks-table td.score{grid-area:score;margin-top:6px}
+    .picks-table td.score .bar{width:120px}
+    .warn{padding:16px;border-radius:14px}
+    .warn p{font-size:13px}
+    footer{font-size:11.5px}
+  }
+  @media(prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    *,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+  }
 </style>
 </head>
 <body>
@@ -87,10 +147,16 @@
     <span class="pill">本週有效期：2026-11-30 至 2026-12-06</span>
     <span class="pill">每週再平衡 · 7 日有效</span>
     <span class="pill">38 個價量特徵</span>
-    <span class="pill">產生時間：2026-11-30 17:11 UTC</span>
+    <span class="pill">產生時間：2026-11-30 23:40 UTC</span>
   </div>
   <div id="validity-status" class="status">檢查本週有效期…</div>
   <p class="section-sub" style="margin-top:10px">網站每週更新一次；你喺呢 7 日內任何一日到訪，都會見到同一組「本週排名」。模型唔係每日換股。</p>
+  <nav class="jump" aria-label="頁內導覽">
+    <a href="#picks">本週排名</a>
+    <a href="#method">模型</a>
+    <a href="#perf">回測</a>
+    <a href="#risk">風險聲明</a>
+  </nav>
 
   <div class="grid">
     <div class="card hero">
@@ -104,25 +170,27 @@
       </div>
       <div class="scoreline"><b>100.0</b><span>模型預測分數的橫截面百分位（100 = 最高）</span></div>
       <div class="track"><div class="fill"></div></div>
+      <button class="btn" id="share" type="button" aria-label="分享本週名單" style="margin-top:16px">分享本週名單</button>
     </div>
-    <div class="card">
-      <div class="kicker">模型如何運作</div>
+    <details class="card method" id="method" open>
+      <summary>模型如何運作</summary>
       <ul class="plain">
         <li><b>狀態：</b>特徵係數 β<sub>t</sub> 隨時間隨機遊走。</li>
         <li><b>更新：</b>每週用橫截面回報更新；q / r 用 innovation（預測誤差）同協方差匹配自動調節，並設上下限防止爆走。</li>
         <li><b>選股：</b>按預測分數排序，模型原本只買第 1 名；網站展示頭 5 名供參考。</li>
         <li><b>執行：</b>週五收市出訊號，下週一開市買入，持有 5 個交易日。</li>
       </ul>
-    </div>
+    </details>
   </div>
 
-  <h2 class="section-title">本週排名頭五位</h2>
+  <h2 class="section-title" id="picks">本週排名頭五位</h2>
   <p class="section-sub">按模型預測分數由高至低排列；分數百分位越接近 100，代表模型認為相對越強。</p>
   <div class="card" style="padding:10px 18px">
-    <table>
-      <thead><tr><th>#</th><th>代號</th><th>公司</th><th>行業</th><th>模型分數</th><th style="text-align:right">收市價</th></tr></thead>
-      <tbody>
-        <tr class="top">
+    <div class="table-wrap">
+      <table class="picks-table">
+        <thead><tr><th>#</th><th>代號</th><th>公司</th><th>行業</th><th>模型分數</th><th style="text-align:right">收市價</th></tr></thead>
+        <tbody>
+          <tr class="top">
           <td class="rank">1</td>
           <td class="ticker">MNST</td>
           <td class="name">Monster Beverage</td>
@@ -162,18 +230,19 @@
           <td class="score"><span class="bar" style="--w:99.2%"></span>99.2<small>百分位</small></td>
           <td class="price">US$40.40</td>
         </tr>
-      </tbody>
-    </table>
+        </tbody>
+      </table>
+    </div>
   </div>
 
-  <h2 class="section-title">探索性回測參考</h2>
+  <h2 class="section-title" id="perf">探索性回測參考</h2>
   <p class="section-sub">HK$100 萬、Futu 費用、每週換股、開市對開市；<b>只係探索性結果，未經預先註冊驗證</b>。</p>
   <div class="card">
     <div class='perf'><div><b>87.1%</b><span>CAGR（探索性回測）</span></div><div><b>1.55</b><span>Sharpe</span></div><div><b>-21.4%</b><span>最大回撤</span></div><div><b>HK$1,916,748</b><span>HK$100 萬回測期末</span></div></div>
     <p class="section-sub" style="margin-top:14px">回測期：2025-11 至 2026-11。被動基準（標普 500 等權）同期 CAGR 約 14.7%、Sharpe 1.47；模型 Sharpe 低於基準。</p>
   </div>
 
-  <div class="warn">
+  <div class="warn" id="risk">
     <h3>重要風險聲明（請務必睇）</h3>
     <p>本網站只供<b>研究及教育用途</b>，唔構成任何投資建議、買賣邀約或推薦。我不是持牌投資顧問，網站亦不是 SFC 持牌平台。投資涉及風險，股票價格可升可跌，甚至變成零。</p>
     <p>模型有明顯限制：只用免費數據、<b>未包含已退市股票（存活偏差）</b>；回測只涵蓋單一 12 個月期間，屬探索性結果；全部資金集中一隻股票，波幅及最大回撤可以好大（回測最大回撤約 −25%）；交易成本、開市競價滑價、稅務及執行限制未完全反映。過往表現唔代表將來回報。</p>
@@ -182,7 +251,7 @@
 
   <footer>
     資料來源：Yahoo Finance 價格（經 yfinance）、iShares IWV 現時成分、fja05680 標普 500 歷史成分。模型：池化自適應 Kalman Filter（隨機遊走係數、創新基礎 q/r 調節）。
-    產生時間：2026-11-30 17:11 UTC。本頁為靜態研究示範，不提供即時報價，亦不執行交易。
+    產生時間：2026-11-30 23:40 UTC。本頁為靜態研究示範，不提供即時報價，亦不執行交易。
   </footer>
 </div>
 <script>
@@ -203,6 +272,20 @@
   } else {
     el.className = 'status expired';
     el.textContent = '呢個推介已過期，請等待下一次每週更新';
+  }
+
+  var share = document.getElementById('share');
+  if (share) {
+    share.addEventListener('click', async function () {
+      var data = { title: document.title,
+                   text: '本週 Kalman 模型首選：MNST',
+                   url: location.href };
+      try {
+        if (navigator.share) { await navigator.share(data); }
+        else { await navigator.clipboard.writeText(location.href);
+               share.textContent = '已複製連結'; }
+      } catch (e) { /* user cancelled */ }
+    });
   }
 })();
 </script>
