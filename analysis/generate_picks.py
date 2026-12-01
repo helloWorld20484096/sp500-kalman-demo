@@ -35,7 +35,12 @@ def latest_picks(n: int = 5) -> tuple[str, list[dict]]:
     day = feats[feats["date"] == latest].copy()
     for c in MODEL_FEATURES:
         day[c] = day[c].fillna(0.5)
-    day["score"] = predict_cross_section(state, day, MODEL_FEATURES)
+    X = np.column_stack([np.ones(len(day)), day[MODEL_FEATURES].to_numpy(float)])
+    mu = X @ state.beta
+    Pt = state.P + state.q * np.eye(state.P.shape[0])
+    var = np.einsum("ij,jk,ik->i", X, Pt, X) + state.r
+    var = np.maximum(var, 1e-8)
+    day["score"] = mu / var  # rank by mu / variance
     day["score_pct"] = day["score"].rank(pct=True) * 100
     day = day.sort_values("score", ascending=False).head(n)
 
@@ -77,7 +82,8 @@ def render(date_str: str, picks: list[dict]) -> str:
     signal = datetime.strptime(date_str, "%Y-%m-%d").date()
     valid_from = _next_weekday(signal)
     valid_until = valid_from + timedelta(days=6)
-    perf = json.loads(PERF.read_text())["futu_fees_only"] if PERF.exists() else {}
+    perf_raw = json.loads(PERF.read_text()) if PERF.exists() else {}
+    perf = perf_raw.get("futu_fees_only", perf_raw)
     rows = "\n".join(
         f"""<tr class="{'top' if p['rank']==1 else ''}">
           <td class="rank">{p['rank']}</td>

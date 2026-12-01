@@ -1,39 +1,6 @@
 {
-  "capital_hkd": 1000000.0,
-  "frequency": "weekly",
-  "model": "adaptive Kalman (pooled DL regression)",
-  "state": "beta_t random walk",
-  "adaptive": {
-    "alpha": 0.05,
-    "r0": 0.0025,
-    "q0": 1e-06
-  },
-  "holdout": [
-    "2025-11-01",
-    "2026-11-27"
-  ],
-  "futu_fees_only": {
-    "cagr": 0.8711116014229188,
-    "sharpe": 1.5453582491840023,
-    "max_dd": -0.21401661964856222,
-    "benchmark_cagr": 0.147404401823636,
-    "benchmark_sharpe": 1.4689842035799485,
-    "weeks": 54,
-    "trades": 88,
-    "fees_hkd": 15746.093517894304,
-    "final_hkd": 1916748.2008500875,
-    "spread_bps": 0
-  },
-  "futu_plus_10bp_spread": {
-    "cagr": 0.7182089376140144,
-    "sharpe": 1.3720511535801196,
-    "max_dd": -0.2156867460005888,
-    "benchmark_cagr": 0.147404401823636,
-    "benchmark_sharpe": 1.4689842035799485,
-    "weeks": 54,
-    "trades": 88,
-    "fees_hkd": 15075.771186919399,
-    "final_hkd": 1754354.508876188,
-    "spread_bps": 10
-  }
+  "cagr": 1.4764804748607312,
+  "sharpe": 2.430698632908643,
+  "max_dd": -0.19131769418122246,
+  "final_hkd": 2655399.6959851393
 }

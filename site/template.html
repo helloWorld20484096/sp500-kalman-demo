@@ -166,9 +166,9 @@
       <div class="badges">
         <span class="badge hot">排名 #1</span>
         <span class="badge">收市價 __TOP_PRICE__</span>
-        <span class="badge">分數百分位 __TOP_SCORE__</span>
+        <span class="badge">風險調整分數百分位 __TOP_SCORE__</span>
       </div>
-      <div class="scoreline"><b>__TOP_SCORE__</b><span>模型預測分數的橫截面百分位（100 = 最高）</span></div>
+      <div class="scoreline"><b>__TOP_SCORE__</b><span>按 μ/σ²（預測回報 ÷ 預測方差）的橫截面百分位（100 = 最高）</span></div>
       <div class="track"><div class="fill"></div></div>
       <button class="btn" id="share" type="button" aria-label="分享本週名單" style="margin-top:16px">分享本週名單</button>
     </div>
@@ -177,7 +177,7 @@
       <ul class="plain">
         <li><b>狀態：</b>特徵係數 β<sub>t</sub> 隨時間隨機遊走。</li>
         <li><b>更新：</b>每週用橫截面回報更新；q / r 用 innovation（預測誤差）同協方差匹配自動調節，並設上下限防止爆走。</li>
-        <li><b>選股：</b>按預測分數排序，模型原本只買第 1 名；網站展示頭 5 名供參考。</li>
+        <li><b>選股：</b>按 <b>μ/σ²</b>（預測回報 ÷ 預測方差）排序；模型原本只買第 1 名，網站展示頭 5 名供參考。</li>
         <li><b>執行：</b>週五收市出訊號，下週一開市買入，持有 5 個交易日。</li>
       </ul>
     </details>
@@ -188,7 +188,7 @@
   <div class="card" style="padding:10px 18px">
     <div class="table-wrap">
       <table class="picks-table">
-        <thead><tr><th>#</th><th>代號</th><th>公司</th><th>行業</th><th>模型分數</th><th style="text-align:right">收市價</th></tr></thead>
+        <thead><tr><th>#</th><th>代號</th><th>公司</th><th>行業</th><th>μ/σ² 分數</th><th style="text-align:right">收市價</th></tr></thead>
         <tbody>
           __ROWS__
         </tbody>
@@ -197,10 +197,10 @@
   </div>
 
   <h2 class="section-title" id="perf">探索性回測參考</h2>
-  <p class="section-sub">HK$100 萬、Futu 費用、每週換股、開市對開市；<b>只係探索性結果，未經預先註冊驗證</b>。</p>
+  <p class="section-sub">HK$100 萬、5bp 價差 + 監管費、每週換股、開市對開市；<b>只係探索性結果，未經預先註冊驗證</b>。</p>
   <div class="card">
     __PERF__
-    <p class="section-sub" style="margin-top:14px">回測期：2025-11 至 2026-11。被動基準（標普 500 等權）同期 CAGR 約 14.7%、Sharpe 1.47；模型 Sharpe 低於基準。</p>
+    <p class="section-sub" style="margin-top:14px">回測期：2025-11 至 2026-11。被動基準（標普 500 等權）同期 CAGR 約 14.5%、Sharpe 1.41。以上為 μ/σ² 排名的探索性單一持有期結果，唔代表將來回報。</p>
   </div>
 
   <div class="warn" id="risk">
