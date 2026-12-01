@@ -68,7 +68,7 @@ def pick(day, raw, adj, t1, t2, score):
 
 def backtest(preds, raw, adj, dates, score):
     pos = {d: i for i, d in enumerate(dates)}
-    eq = CAPITAL_HKD / HKD_USD; prev_w = 0.0; rows = []
+    eq = CAPITAL_HKD / HKD_USD; cur = None; rows = []
     for s, g in preds.groupby("date"):
         s = pd.Timestamp(s); i = pos.get(s)
         if i is None or i + 6 >= len(dates):
@@ -78,11 +78,10 @@ def backtest(preds, raw, adj, dates, score):
         if r is None:
             continue
         ret = float(adj.loc[t2, r["ticker"]] / adj.loc[t1, r["ticker"]] - 1)
-        w = 1.0
-        traded = abs(w - prev_w); sell = max(0.0, prev_w - w)
-        cost = traded * SPREAD_BPS / 1e4 + sell * (SEC_RATE + 0.00002)
-        net = w * ret - cost
-        eq *= (1 + net); prev_w = w
+        switched = (cur != r["ticker"])
+        cost = (SPREAD_BPS / 1e4 + SEC_RATE + 0.00002) if switched else 0.0
+        net = ret - cost
+        eq *= (1 + net); cur = r["ticker"]
         rows.append({"date": t2, "equity_hkd": eq * HKD_USD, "ret": net,
                      "cost_hkd": cost * eq * HKD_USD})
     return pd.DataFrame(rows).drop_duplicates("date").sort_values("date")
