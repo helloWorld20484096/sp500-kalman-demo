@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080e19">
+<meta name="robots" content="noindex,nofollow">
+<title>美股每週選股示範｜Kalman 模型（標普 500 + 納指 100）</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080e19'/%3E%3Cpath d='M18 46V18h7v12l12-12h9L32 32l15 14h-9L25 34v12z' fill='%232dd4bf'/%3E%3C/svg%3E">
+<meta name="description" content="用自適應 Kalman Filter 對標普 500 及納指 100（非重疊部分）股票做每週排名，只供研究及教育用途，並非投資建議。">
+<style>
+  :root{
+    --bg:#080e19; --card:#101a2c; --card2:#0c1526; --line:#2a3a55;
+    --ink:#eef3fb; --muted:#aab9d1; --teal:#2dd4bf; --amber:#f5b942; --red:#f87171;
+    --grad: linear-gradient(180deg, #0a1120 0%, #080e19 55%, #080e19 100%);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang HK","Noto Sans TC","Microsoft JhengHei","Segoe UI",sans-serif;
+    -webkit-font-smoothing:antialiased}
+  body{background-image:var(--grad);background-attachment:fixed;min-height:100vh}
+  .wrap{max-width:1040px;margin:0 auto;padding:32px 20px 64px}
+  .eyebrow{display:inline-flex;gap:8px;align-items:center;font-size:12px;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--teal);border:1px solid #1f4b48;background:#0c2322;
+    padding:6px 12px;border-radius:999px}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--teal)}
+  h1{font-size:clamp(28px,4.6vw,46px);line-height:1.12;margin:20px 0 10px;letter-spacing:-.02em}
+  h1 .accent{color:var(--teal)}
+  .sub{color:var(--muted);font-size:16px;line-height:1.7;max-width:760px;margin:0}
+  .meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;font-size:13px;color:var(--muted)}
+  .pill{border:1px solid var(--line);background:var(--card2);padding:6px 12px;border-radius:999px}
+  .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;margin-top:28px}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);
+    border-radius:18px;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+  .hero{position:relative;overflow:hidden}
+  .kicker{font-size:12px;letter-spacing:.14em;color:var(--muted);text-transform:uppercase}
+  .ticker{font-size:clamp(40px,7vw,64px);font-weight:800;letter-spacing:-.03em;margin:6px 0 2px}
+  .company{color:var(--muted);font-size:15px;margin-bottom:16px}
+  .badges{display:flex;flex-wrap:wrap;gap:8px}
+  .badge{font-size:12px;padding:5px 10px;border-radius:8px;border:1px solid var(--line);color:var(--muted)}
+  .badge.hot{border-color:#5a4420;background:#241a0b;color:var(--amber)}
+  .scoreline{display:flex;align-items:flex-end;gap:12px;margin-top:20px}
+  .scoreline b{font-size:38px;line-height:1}
+  .scoreline span{color:var(--muted);font-size:12px;padding-bottom:6px}
+  .track{height:8px;border-radius:999px;background:#0a1322;border:1px solid var(--line);margin-top:12px;overflow:hidden}
+  .fill{height:100%;width:__TOP_SCORE__%;background:linear-gradient(90deg,var(--teal),#7ee7d8)}
+  .price{font-variant-numeric:tabular-nums}
+  table{width:100%;border-collapse:collapse;margin-top:8px}
+  th,td{text-align:left;padding:12px 8px;border-bottom:1px solid var(--line);font-size:14px}
+  th{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+  tr.top td{background:#0f2a2722}
+  td.rank{width:44px;color:var(--muted);font-variant-numeric:tabular-nums}
+  td.ticker{font-size:15px;font-weight:700;letter-spacing:.02em}
+  td.name{color:var(--ink)}
+  td.sector{color:var(--muted);font-size:13px}
+  td.score{min-width:150px;font-variant-numeric:tabular-nums}
+  td.score .bar{display:inline-block;height:6px;width:72px;border-radius:999px;margin-right:8px;
+    background:linear-gradient(90deg,var(--teal) var(--w),#142033 var(--w));vertical-align:middle}
+  td.score small{color:var(--muted);margin-left:4px}
+  td.price{text-align:right;font-variant-numeric:tabular-nums}
+  .section-title{font-size:24px;line-height:1.3;margin:30px 0 6px}
+  .section-sub{color:var(--muted);font-size:13px;margin:0 0 12px}
+  .perf{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+  @media(max-width:700px){.perf{grid-template-columns:repeat(2,1fr)}}
+  .perf>div{background:#0b1424;border:1px solid var(--line);border-radius:12px;padding:12px}
+  .perf b{display:block;font-size:20px}
+  .perf span{color:var(--muted);font-size:11px}
+  .status{display:inline-block;margin-top:14px;font-size:13px;padding:7px 12px;border-radius:999px;
+    border:1px solid var(--line);background:#0b1424;color:var(--muted)}
+  .status.ok{border-color:#1f4b48;background:#0c2322;color:#5eead4}
+  .status.expired{border-color:#5a2a2a;background:#1c0f12;color:#fca5a5}
+  .warn{margin-top:26px;border:1px solid #5a2a2a;background:#1c0f12;border-radius:16px;padding:18px 20px}
+  .warn h3{margin:0 0 8px;color:#fca5a5;font-size:19px;line-height:1.3}
+  .warn p{margin:6px 0;color:#d9b6b6;font-size:13.5px;line-height:1.7}
+  ul.plain{margin:8px 0 0;padding-left:18px;color:var(--muted);font-size:14px;line-height:1.85}
+  ul.plain b{color:var(--ink)}
+  footer{margin-top:34px;color:#7f92b3;font-size:12px;line-height:1.8}
+  a{color:var(--teal)}
+  /* ---- mobile / UX refinements ---- */
+  html{scroll-behavior:smooth}
+  body{padding-bottom:env(safe-area-inset-bottom)}
+  .wrap{padding:24px 16px 56px}
+  .jump{display:flex;gap:8px;overflow-x:auto;margin:18px 0 0;padding:2px 0 4px;
+    scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .jump::-webkit-scrollbar{display:none}
+  .jump a{flex:0 0 auto;font-size:12.5px;padding:9px 13px;border:1px solid var(--line);
+    border-radius:999px;color:var(--muted);text-decoration:none;background:#0b1424;
+    min-height:38px;display:inline-flex;align-items:center}
+  .jump a:active{background:#13203a}
+  .btn{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:10px 16px;
+    border-radius:12px;border:1px solid #1f4b48;background:#0c2322;color:#7ee7d8;
+    font-size:13.5px;font-weight:600;cursor:pointer}
+  .btn:active{transform:translateY(1px)}
+  .btn:focus-visible,.jump a:focus-visible,summary:focus-visible{
+    outline:2px solid var(--teal);outline-offset:2px}
+  details.method>summary{cursor:pointer;list-style:none;display:flex;align-items:center;
+    justify-content:space-between;gap:10px;font-weight:700;font-size:15px;min-height:44px}
+  details.method>summary::-webkit-details-marker{display:none}
+  details.method>summary:after{content:"＋";color:var(--teal);font-size:20px;line-height:1}
+  details.method[open]>summary:after{content:"－"}
+  .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  @media(max-width:700px){
+    .wrap{padding:20px 13px 48px}
+    h1{font-size:clamp(27px,8.6vw,38px);margin:16px 0 8px}
+    .sub{font-size:14.5px}
+    .meta{gap:7px;margin-top:14px}
+    .pill{font-size:11.5px;padding:6px 10px}
+    .card{padding:18px;border-radius:15px}
+    .grid{gap:14px;margin-top:22px}
+    .ticker{font-size:clamp(40px,15vw,56px)}
+    .scoreline b{font-size:34px}
+    .perf{grid-template-columns:repeat(2,1fr)}
+    .section-title{margin-top:26px;font-size:21px}
+    .picks-table thead{display:none}
+    .picks-table,.picks-table tbody,.picks-table tr,.picks-table td{display:block;width:100%}
+    .picks-table tr{display:grid;
+      grid-template-columns:48px minmax(0,1fr) auto;
+      grid-template-areas:"rank ticker price" "rank name price" "rank sector sector" "rank score score";
+      gap:2px 10px;padding:14px 0;border-bottom:1px solid var(--line)}
+    .picks-table tr:last-child{border-bottom:0}
+    .picks-table td{border:0;padding:0;font-size:13px}
+    .picks-table td.rank{grid-area:rank;font-size:18px;align-self:start;color:var(--muted)}
+    .picks-table td.ticker{grid-area:ticker;font-size:16px}
+    .picks-table td.name{grid-area:name;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .picks-table td.price{grid-area:price;text-align:right;font-size:13.5px}
+    .picks-table td.sector{grid-area:sector;font-size:12px}
+    .picks-table td.score{grid-area:score;margin-top:6px}
+    .picks-table td.score .bar{width:120px}
+    .warn{padding:16px;border-radius:14px}
+    .warn p{font-size:13px}
+    footer{font-size:11.5px}
+  }
+  @media(prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    *,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="eyebrow"><span class="dot"></span>研究示範 · 每週更新 · 非投資建議</span>
+  <h1>今個星期，<span class="accent">Kalman 模型</span>揀邊幾隻美股？</h1>
+  <p class="sub">用自適應 Kalman Filter（池化動態線性回歸）為標普 500 及納指 100（非重疊部分）股票每週排名。訊號喺每週最後一個交易日收市後產生，下一個交易日開市執行。以下只係模型排名，<b>唔係投資建議</b>。</p>
+  <div class="meta">
+    <span class="pill">資料截至：__DATE__</span>
+    <span class="pill">本週有效期：__VALID_FROM__ 至 __VALID_UNTIL__</span>
+    <span class="pill">每週再平衡 · 7 日有效</span>
+    <span class="pill">40 個價量及行業特徵</span>
+    <span class="pill">產生時間：__GENERATED__</span>
+  </div>
+  <div id="validity-status" class="status">檢查本週有效期…</div>
+  <p class="section-sub" style="margin-top:10px">網站每週更新一次；你喺呢 7 日內任何一日到訪，都會見到同一組「本週排名」。模型唔係每日換股。</p>
+  <nav class="jump" aria-label="頁內導覽">
+    <a href="#picks">本週排名</a>
+    <a href="#method">模型</a>
+    <a href="#perf">回測</a>
+    <a href="#risk">風險聲明</a>
+  </nav>
+
+  <div class="grid">
+    <div class="card hero">
+      <div class="kicker">模型本周首選</div>
+      <div class="ticker">__TOP_TICKER__</div>
+      <div class="company">__TOP_NAME__ · __TOP_SECTOR__</div>
+      <div class="badges">
+        <span class="badge hot">排名 #1</span>
+        <span class="badge">收市價 __TOP_PRICE__</span>
+        <span class="badge">風險調整分數百分位 __TOP_SCORE__</span>
+      </div>
+      <div class="scoreline"><b>__TOP_SCORE__</b><span>按 μ/σ²（預測回報 ÷ 預測方差）的橫截面百分位（100 = 最高）</span></div>
+      <div class="track"><div class="fill"></div></div>
+      <button class="btn" id="share" type="button" aria-label="分享本週名單" style="margin-top:16px">分享本週名單</button>
+    </div>
+    <details class="card method" id="method" open>
+      <summary>模型如何運作</summary>
+      <ul class="plain">
+        <li><b>狀態：</b>特徵係數 β<sub>t</sub> 隨時間隨機遊走。</li>
+        <li><b>更新：</b>每週用橫截面回報更新；q / r 用 innovation（預測誤差）同協方差匹配自動調節，並設上下限防止爆走。</li>
+        <li><b>選股：</b>按 <b>μ/σ²</b>（預測回報 ÷ 預測方差）排序；模型原本只買第 1 名；網站展示頭 5 名，回測卡以頭 5 名等權計算。</li>
+        <li><b>執行：</b>週五收市出訊號，下週一開市買入，持有 5 個交易日。</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2 class="section-title" id="picks">本週排名頭五位</h2>
+  <p class="section-sub">按 μ/σ² 分數由高至低排列；百分位越接近 100，代表風險調整後相對越強。</p>
+  <div class="card" style="padding:10px 18px">
+    <div class="table-wrap">
+      <table class="picks-table">
+        <thead><tr><th>#</th><th>代號</th><th>公司</th><th>行業</th><th>μ/σ² 分數</th><th style="text-align:right">收市價</th></tr></thead>
+        <tbody>
+          __ROWS__
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <h2 class="section-title" id="perf">探索性回測參考</h2>
+  <p class="section-sub">HK$100 萬、5bp 價差 + 監管費、每週換股、開市對開市；<b>只係探索性結果，未經預先註冊驗證</b>。</p>
+  <div class="card">
+    __PERF__
+    <p class="section-sub" style="margin-top:14px">回測期：2015-01 至 2026-11。被動基準（標普 500 + 納指 100 非重疊等權）同期 CAGR 約 12.8%、Sharpe 0.78。以上為頭 5 名等權的探索性結果；<b>納指 100 部分只用現時成分股，存在前視偏差</b>，結果屬上限，唔代表將來回報。</p>
+  </div>
+
+  <div class="warn" id="risk">
+    <h3>重要風險聲明（請務必睇）</h3>
+    <p>本網站只供<b>研究及教育用途</b>，唔構成任何投資建議、買賣邀約或推薦。我不是持牌投資顧問，網站亦不是 SFC 持牌平台。投資涉及風險，股票價格可升可跌，甚至變成零。</p>
+    <p>模型有明顯限制：只用免費數據、<b>未包含已退市股票（存活偏差）</b>；<b>納指 100 部分只用現時成分股（前視偏差）</b>；回測期 2015–2026，但仍屬探索性；頭 5 名等權，波幅及最大回撤可以好大（回測最大回撤約 −44%）；交易成本、開市競價滑價、稅務及執行限制未完全反映。過往表現唔代表將來回報。</p>
+    <p>如果你打算公開發布選股內容，請先諮詢法律及合規意見（香港證券及期貨條例下的第 4 類受規管活動）。</p>
+  </div>
+
+  <footer>
+    資料來源：Yahoo Finance 價格（經 yfinance）、iShares IWV 現時成分、fja05680 標普 500 歷史成分、Nasdaq-100 現時成分（Nasdaq API）。模型：池化自適應 Kalman Filter（隨機遊走係數、創新基礎 q/r 調節）。
+    產生時間：__GENERATED__。本頁為靜態研究示範，不提供即時報價，亦不執行交易。
+  </footer>
+</div>
+<script>
+(function () {
+  var from = new Date('__VALID_FROM__T00:00:00+08:00');
+  var until = new Date('__VALID_UNTIL__T23:59:59+08:00');
+  var now = new Date();
+  var el = document.getElementById('validity-status');
+  if (!el) return;
+  function fmt(d) { return d.toLocaleDateString('zh-HK', {year:'numeric', month:'long', day:'numeric'}); }
+  if (now < from) {
+    el.className = 'status';
+    el.textContent = '本週推介將於 ' + fmt(from) + ' 起生效，有效期至 ' + fmt(until);
+  } else if (now <= until) {
+    var days = Math.max(1, Math.ceil((until - now) / 86400000));
+    el.className = 'status ok';
+    el.textContent = '本週推介適用中 · 尚餘 ' + days + ' 日（有效至 ' + fmt(until) + '）';
+  } else {
+    el.className = 'status expired';
+    el.textContent = '呢個推介已過期，請等待下一次每週更新';
+  }
+
+  var share = document.getElementById('share');
+  if (share) {
+    share.addEventListener('click', async function () {
+      var data = { title: document.title,
+                   text: '本週 Kalman 模型首選：__TOP_TICKER__',
+                   url: location.href };
+      try {
+        if (navigator.share) { await navigator.share(data); }
+        else { await navigator.clipboard.writeText(location.href);
+               share.textContent = '已複製連結'; }
+      } catch (e) { /* user cancelled */ }
+    });
+  }
+})();
+</script>
+</body>
+</html>

@@ -44,6 +44,11 @@ jobs:
       - name: Fetch recovered past-member prices
         run: python scripts/fetch_sp500_past_members.py
 
+      - name: Fetch Nasdaq-100 extras
+        env:
+          PYTHONPATH: .
+        run: python scripts/fetch_ndx_extras.py
+
       - name: Build combined universe and weekly features
         env:
           PRICE_START: "1994-06-01"
@@ -54,8 +59,17 @@ jobs:
           python -m analysis.sp500_combined
           python -m analysis.sp500_price_features
 
+      - name: Build S&P + Nasdaq-100 union features
+        env:
+          PYTHONPATH: .
+          OMP_NUM_THREADS: "4"
+          OPENBLAS_NUM_THREADS: "4"
+          MKL_NUM_THREADS: "4"
+          NUMEXPR_NUM_THREADS: "4"
+        run: python scripts/build_ndx_union_panel.py
+
       - name: Generate Cantonese picks site
-        run: python -m analysis.generate_picks
+        run: python -m analysis.generate_union_picks
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
