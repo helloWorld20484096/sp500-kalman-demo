@@ -86,8 +86,11 @@ def replay_daily(by_date, dates, label_col="fwd1", return_state=False):
     records = []
     score_frames = []
     for i, d in enumerate(dates):
-        if i >= 2:
-            item = by_date.get(dates[i - 2])
+        # Open-time update: the label from signal i-1 exits at the entry open
+        # of signal i (dates[i+1]), which is the same open at which signal i
+        # is traded.  Apply it before scoring/trading.
+        if i >= 1:
+            item = by_date.get(dates[i - 1])
             if item is not None and len(item[2]) >= 50:
                 state = _update(state, item[1], item[2])
         if d < RECORD_START or i + 2 >= len(dates):
@@ -111,8 +114,8 @@ def replay_daily(by_date, dates, label_col="fwd1", return_state=False):
                 "fwd": float(y[j]),
                 "entry_date": dates[i + 1],
                 "exit_date": dates[i + 2],
-                "last_label_date": dates[i - 2],
-                "last_label_exit_date": dates[i],
+                "last_label_date": dates[i - 1],
+                "last_label_exit_date": dates[i + 1],
             }
         )
         score_frames.append(
@@ -130,11 +133,29 @@ def replay_weekly(weekly_by_date, signal_dates, dates, pos, label_col="fwd5", re
     state = KFState.initial(len(MODEL_FEATURES))
     records = []
     score_frames = []
+    next_label = 0
+    applied_signal = pd.NaT
+    applied_exit = pd.NaT
     for k, d in enumerate(signal_dates):
-        if k >= 2:
-            item = weekly_by_date.get(signal_dates[k - 2])
+        entry_date = dates[pos[d] + 1]
+        # Open-time update: apply every prior weekly label whose exit is at or
+        # before this entry open.  Usually this is k-1; on holiday-shortened
+        # weeks the prior exit can be one trading day after the next entry,
+        # so the most recent usable label is k-2.
+        while next_label < k:
+            s = signal_dates[next_label]
+            exit_i = pos[s] + 6
+            if exit_i >= len(dates):
+                break
+            exit_date = dates[exit_i]
+            if exit_date > entry_date:
+                break
+            item = weekly_by_date.get(s)
             if item is not None and len(item[2]) >= 50:
                 state = _update(state, item[1], item[2])
+            applied_signal = s
+            applied_exit = exit_date
+            next_label += 1
         if d < RECORD_START:
             continue
         item = weekly_by_date.get(d)
@@ -154,15 +175,10 @@ def replay_weekly(weekly_by_date, signal_dates, dates, pos, label_col="fwd5", re
                 "mu": float(mu[j]),
                 "var": float(var[j]),
                 "fwd": float(y[j]),
-                "entry_date": dates[pos[d] + 1],
+                "entry_date": entry_date,
                 "exit_date": dates[pos[d] + 6],
-                "last_label_date": (
-                    signal_dates[k - 2] if k >= 2 else pd.NaT
-                ),
-                "last_label_exit_date": (
-                    dates[pos[signal_dates[k - 2]] + 6]
-                    if k >= 2 else pd.NaT
-                ),
+                "last_label_date": applied_signal,
+                "last_label_exit_date": applied_exit,
             }
         )
         score_frames.append(
@@ -559,11 +575,14 @@ def main():
     dr, wr = primary["daily_records"], primary["weekly_records"]
     bad_daily = [
         r for r in dr
-        if not (r["last_label_exit_date"] <= r["date"])
+        if not (r["last_label_exit_date"] <= r["entry_date"])
     ]
     bad_weekly = [
         r for r in wr
-        if not (r["last_label_exit_date"] < r["signal_date"])
+        if not (
+            pd.isna(r["last_label_exit_date"])
+            or r["last_label_exit_date"] <= r["entry_date"]
+        )
     ]
     assert not bad_daily, bad_daily[:3]
     assert not bad_weekly, bad_weekly[:3]
