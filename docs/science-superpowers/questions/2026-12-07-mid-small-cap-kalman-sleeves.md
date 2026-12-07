@@ -10,10 +10,11 @@ scope.
 ## Research question
 
 Over **2010-06-28 through 2023-06-23**, does a weekly adaptive-Kalman μ/σ²
-**top-10 sleeve** produce a higher net CAGR than **its own equal-weight bucket
-benchmark** in each of three capitalization buckets — **large** (IWV weight
-ranks 1–500), **mid** (501–1000), and **small** (1001–2211) — after per-side
-costs appropriate to each bucket?
+**top-1 sleeve** — a single name, as in the live model — produce a higher net
+CAGR than **its own equal-weight bucket benchmark** in each of three
+capitalization buckets — **large** (IWV weight ranks 1–500), **mid**
+(501–1000), and **small** (1001–2211) — after per-side costs appropriate to
+each bucket?
 
 ## Background / motivation
 
@@ -58,7 +59,8 @@ matters more in this universe than in large caps. No size split has been tested.
   recoverable format mismatch (`BRK B` → `BRK-B`).
 - **Period:** 2010-06-28 → 2023-06-23, fixed by the point-in-time membership
   data. 2022-06-24 → 2023-06-23 is reported as descriptive only.
-- **Signal unit:** stock-week cross-section within a bucket; k names held.
+- **Signal unit:** stock-week cross-section within a bucket; one name held
+  (primary), with k = 5/10/20 reported as pre-specified secondary.
 - **Return unit:** portfolio-week, marked daily for paired inference.
 
 ## Key variables (operationalized)
@@ -77,8 +79,8 @@ matters more in this universe than in large caps. No size split has been tested.
 
 | Parameter | Value |
 |---|---|
-| Primary k | **10** for all three buckets |
-| Secondary k | 1, 5, 20 — all reported, no post-hoc selection |
+| **Primary k** | **1 for all three buckets** — single name, matching the live model |
+| Secondary k | 5, 10, 20 — all reported, no post-hoc selection |
 | Cost grid (per side) | 6 / 20 / 50 / 100 bp, all buckets |
 | **Primary cost** | **6 bp large, 20 bp mid, 50 bp small** |
 | Timing | Weekly: signal at last trading day of ISO week, enter next open, hold to next rebalance |
@@ -89,10 +91,20 @@ matters more in this universe than in large caps. No size split has been tested.
 | Multiplicity | Three co-primary tests; confirmatory claim uses **98.33% CI** (Bonferroni, α = 0.05/3); 95% also reported |
 
 ### Tradability sensitivity (pre-specified, secondary)
-Restrict each bucket to names with `dollar_vol_20 >= $10M` and price `>= $5`,
-roughly what a USD 1M Futu paper account can trade. The primary test measures
-signal; this sensitivity measures executability. It bites hardest in the small
-bucket.
+At k=1 the entire account sits in one name, so in the small bucket that is
+roughly USD 1M in a single illiquid stock. The primary test measures signal on
+the full bucket; this sensitivity restricts each bucket to names with
+`dollar_vol_20 >= $10M` and price `>= $5` and measures executability. It bites
+hardest in the small bucket.
+
+### Consequence of k=1
+Top-1 is the weakest variant in the pooled Russell evidence: +10.3% at 6 bp
+versus a +16.0% benchmark, −4.2% at 20 bp, −29.3% at 50 bp, while k=10 (+10.9%)
+and k=5 (+9.4%) beat k=1 at 20 bp. Choosing k=1 for comparability with the live
+model therefore tests the strategy that is *least* likely to succeed in these
+buckets, and concentrates maximum idiosyncratic and liquidity risk in one name.
+The k=5/10/20 secondary results are reported to show whether the k=1 outcome is
+an artifact of the k choice.
 
 ## What counts as an answer
 
