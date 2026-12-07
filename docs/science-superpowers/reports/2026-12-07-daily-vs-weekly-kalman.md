@@ -7,7 +7,9 @@
 **Pre-registration:** `docs/science-superpowers/preregistrations/2026-12-07-daily-vs-weekly-kalman.md`, freeze `f9c1cf7` (audit PASS).
 **Code:** `analysis/daily_vs_weekly_kalman_{panel,study,validate,figures}.py`
 **Results:** `data/results/2026-12-07-daily-vs-weekly-kalman/`
-**Branch:** `research/daily-vs-weekly-kalman`
+**Branch:** `master` at `6cd94b2` (research branch merged and deleted). Analysis
+code commits: `fe39699` (open-time update), `c78fbe7` (break-even fix),
+`736a8ba` (score_time audit), `6cd94b2` (report).
 
 ## Bottom line
 
@@ -30,7 +32,13 @@ Execution-consistent result at **5.4 bps per side**:
 - **ΔCAGR = −58.2 pp**, 95% stationary-bootstrap CI **[−99.2, −23.7]**;
   HAC t = −3.48; P(Δ > 0) = 0.0002.
 - At **0 bps**, ΔCAGR = **−41.6 pp**, CI **[−85.2, −3.5]** — daily loses
-  before costs too.
+  before costs too. The upper bound is −3.5 pp, so this is marginal, not a
+  strong zero-cost result.
+- The **−58.2 pp** net gap decomposes into **−41.6 pp gross** and
+  **−16.6 pp cost/compounding**. The daily top-1 has no significant edge vs
+  the universe (+0.0104%/day, t 0.24; 0 bps alpha −4.2%/yr log, t −0.39); the
+  weekly top-1 excess is +0.742%/week (t 3.3). The result is the weekly top-1
+  edge plus daily cost, not negative daily alpha.
 - At 10 bps: Δ = −68.4 pp; at 20 bps: Δ = −81.6 pp.
 - No break-even inside [0, 20] bps: 98.3% of bootstrap replicates have no
   crossing; daily is worse at every tested cost level.
@@ -112,20 +120,29 @@ published 50.98%; the rest of the gap is the per-side cost convention.
   a test of **this daily-updated/1-day-hold implementation**, not of "daily
   trading" in general.
 - **Daily gross arithmetic mean** is +0.0665%/day versus +0.200%/day weekly;
-  daily net mean at 5.4 bps is −0.032%/day. The daily gross is positive but far
-  below weekly; the net loss is cost-driven and the gross gap is also
-  significant (0 bps Δ CI excludes zero in the corrected run).
+  daily net mean at 5.4 bps is −0.032%/day. The daily top-1 picked-name excess
+  is +0.0104%/day (t 0.24) and its 0 bps alpha is −4.2%/yr log (t −0.39), so
+  it has no significant edge versus the universe. The weekly top-1 excess is
+  +0.742%/week (t 3.3). The −58.2 pp net gap is −41.6 pp gross and −16.6 pp
+  cost/compounding: it is the weekly top-1 edge plus daily cost, not negative
+  daily alpha.
 
 ## Robustness
 
 - HAC t at L = 5/10/20/40: −3.48, −3.48, −3.55, −3.58.
 - Weekly aggregation: Δ −57.7 pp, CI [−99.9, −23.7].
 - Close-to-close execution: Δ −23.8 pp, CI [−50.2, −0.05] — marginal; the
-  conclusion depends on the open-to-open primary.
+  upper bound is essentially zero. The conclusion is execution-sensitive, not
+  execution-robust; the open-to-open primary is the pre-registered test.
 - Winsorized daily log difference 1%/99%: mean −0.00204/day; still negative.
-- Break-even cost: no crossing in 98.3% of replicates; outside_grid.
+- Break-even cost: no crossing in 98.3% of replicates; the bootstrap interval
+  is omitted (`None`) because the crossing is not identified inside the grid.
+  Code fixed in `c78fbe7`.
 - Realized power is low: MDE ≈ 60 pp/yr at 80% power; arms correlation 0.232.
   The observed gap is large, but smaller differences would not be detectable.
+- Excluded names: daily `fwd1` valid 99.96% (2 dates with <50 names); weekly
+  `fwd5` valid 100% (1 date with <50 names). Entry-only robustness was not run;
+  the shared valid-price filter is a limitation.
 
 ## Weekly benchmark quality and limitations
 
@@ -134,9 +151,12 @@ expectation:
 
 - **NDX current-membership upper bound.** The Nasdaq-100 side is not
   point-in-time, so absolute levels are optimistic for both arms.
-- **Concentration.** The top five weekly tickers account for 39% of total log
-  return (TSLA alone ~16%); 2026 accounts for 30% of total log return and the
-  weekly 2026 CAGR is +413%. The full-period weekly result is period-dependent.
+- **Concentration and recency.** The top five weekly tickers account for 39% of
+  total log return (TSLA alone contributes +0.84 log points over six weeks);
+  2026 accounts for 30% of total log return and the weekly 2026 CAGR is +413%.
+  Pre-2025 weekly is 23.1% (Δ −39.9 pp); 2025-11→2026-11 weekly is +308.3% and
+  the 5-day score IC is −0.0054 (t −0.64). The full-period 43.1% is
+  recent-year-heavy and should not be read as a stable long-run expectation.
 - **Drawdown.** Weekly max drawdown is −57.4% at 5.4 bps; the strategy is
   concentrated and volatile.
 - **Same-open execution.** The 43.1% requires computing and filling at the same
@@ -160,6 +180,12 @@ expectation:
 The pre-registered fixed-lag analysis is confirmatory and returned the same
 decision. The corrected analyses are reported separately as exploratory/
 execution-consistent.
+
+The 0.24 pp (5.4 bps) and 0.32 pp (0 bps) difference between the daily-marked
+weekly CAGR and the weekly-compounded CAGR is mostly the final common-window
+week; dropping that week reduces the gap to 0.12/0.20 pp, within the
+pre-registration's 0.2 pp reconciliation threshold. The primary comparison uses
+the common daily-marked series for both arms.
 
 ## Adversarial review
 
@@ -198,7 +224,10 @@ bridge that can use the opening print.
   `sp500_price_features_ndx_union.parquet`, `sp500_ndx_union_universe.parquet`;
   SHA-256 in `data/results/2026-12-07-daily-vs-weekly-kalman/inputs.sha256`.
 - Environment: `data/results/2026-12-07-daily-vs-weekly-kalman/environment.txt`
-  (Python 3.13.9, pinned requirements).
+  (Python 3.13.9, pinned requirements; the post-merge block records `master`
+  `6cd94b2` and the analysis code commits).
+- Current code: `master` `6cd94b2`; analysis code `fe39699`, `c78fbe7`,
+  `736a8ba`.
 - Seed: `20261207`.
 - Pre-registration audit: PASS, freeze `f9c1cf7`.
 - Published weekly reproduction: exact match to six decimals
