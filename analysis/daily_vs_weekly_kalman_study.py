@@ -114,6 +114,10 @@ def replay_daily(by_date, dates, label_col="fwd1", return_state=False):
                 "fwd": float(y[j]),
                 "entry_date": dates[i + 1],
                 "exit_date": dates[i + 2],
+                # The score is computed at the entry open, using the prior
+                # close's features and labels whose exit is at or before that
+                # open.  `date` is the feature date, not the score timestamp.
+                "score_time": dates[i + 1],
                 "last_label_date": dates[i - 1],
                 "last_label_exit_date": dates[i + 1],
             }
@@ -177,6 +181,9 @@ def replay_weekly(weekly_by_date, signal_dates, dates, pos, label_col="fwd5", re
                 "fwd": float(y[j]),
                 "entry_date": entry_date,
                 "exit_date": dates[pos[d] + 6],
+                # Score timestamp is the entry open, not the Friday feature
+                # date.  See the open-time execution note in the report.
+                "score_time": entry_date,
                 "last_label_date": applied_signal,
                 "last_label_exit_date": applied_exit,
             }
@@ -583,13 +590,19 @@ def main():
     dr, wr = primary["daily_records"], primary["weekly_records"]
     bad_daily = [
         r for r in dr
-        if not (r["last_label_exit_date"] <= r["entry_date"])
+        if not (
+            r["date"] < r["score_time"]
+            and r["last_label_exit_date"] <= r["score_time"]
+        )
     ]
     bad_weekly = [
         r for r in wr
         if not (
-            pd.isna(r["last_label_exit_date"])
-            or r["last_label_exit_date"] <= r["entry_date"]
+            r["signal_date"] < r["score_time"]
+            and (
+                pd.isna(r["last_label_exit_date"])
+                or r["last_label_exit_date"] <= r["score_time"]
+            )
         )
     ]
     assert not bad_daily, bad_daily[:3]

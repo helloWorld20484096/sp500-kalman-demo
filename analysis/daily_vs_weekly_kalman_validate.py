@@ -75,7 +75,9 @@ def daily_recovery():
         "beta_f1": float(state.beta[1]),
         "beta_f2": float(state.beta[2]),
         "lookahead_ok": all(
-            r["last_label_exit_date"] <= r["entry_date"] for r in records
+            r["date"] < r["score_time"]
+            and r["last_label_exit_date"] <= r["score_time"]
+            for r in records
         ),
     }
 
@@ -120,8 +122,11 @@ def weekly_recovery():
         "beta_f1": float(state.beta[1]),
         "beta_f2": float(state.beta[2]),
         "lookahead_ok": all(
-            pd.isna(r["last_label_exit_date"])
-            or r["last_label_exit_date"] <= r["entry_date"]
+            r["signal_date"] < r["score_time"]
+            and (
+                pd.isna(r["last_label_exit_date"])
+                or r["last_label_exit_date"] <= r["score_time"]
+            )
             for r in records
         ),
     }
