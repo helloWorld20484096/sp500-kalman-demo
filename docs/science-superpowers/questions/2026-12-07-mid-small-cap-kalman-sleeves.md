@@ -1,8 +1,9 @@
 # Do large, mid, and small-cap Kalman sleeves beat their own benchmarks?
 
 **Date:** 2026-12-07
-**Status:** Framing approved (revised to three sleeves). Prior-work survey and
-analysis design pending.
+**Status:** Framing approved (revised to three sleeves, k=1 primary).
+Prior-work survey complete. Analysis design pending; several design decisions
+below are unresolved and must be locked before pre-registration.
 **Revision note:** supersedes the two-sleeve version committed as `03ba39b`,
 which excluded large caps. The user confirmed all three size buckets are in
 scope.
@@ -167,3 +168,173 @@ an artifact of the k choice.
   size, turnover and cost sensitivity?
 - What safeguards are needed against data snooping across three sleeves, four
   cost levels and four k values?
+
+## Prior-work survey (2026-12-07)
+
+Three independent surveys: repository evidence, external mid/small-cap alpha,
+external cost evidence by capitalization tier. Reports are in
+`data/results/2026-12-07-size-sleeve-prior/`. Both external surveys were
+partially blocked from fetching primary documents; their figures are tagged
+[V]/[S]/[U] in the reports and must be re-verified before any deliverable.
+
+### Established facts from the repository
+
+- **Nothing in the repo stratifies by size.** No market-cap feature in either
+  price feature set, no IWV weight rank, no per-size benchmark, no per-name or
+  per-liquidity breakdown of any Russell result. `russell_kalman_study.backtest()`
+  does not even persist the picked tickers, so a post-hoc size attribution of
+  existing picks is impossible. The size buckets, the bucket benchmarks and the
+  per-bucket results must all be built from scratch, with no prior
+  implementation to validate against.
+- **The pooled Russell prior is already negative.** All seven Russell k/cost
+  combinations in the full period have ΔCAGR ≤ −5 pp versus the pooled
+  equal-weight benchmark (16.01% CAGR). At k=1 and 6 bp: 10.25% vs 16.01%, so
+  −5.76 pp.
+- **Russell turnover is nearly k-invariant.** `avg_turnover` 0.9660 (k=1) →
+  0.8271 (k=50), versus 0.9419 → 0.6501 in the S&P 500. Going k=1 → k=50 cuts
+  weekly replacement by only 14 pp in Russell against 29 pp in large caps.
+- **Implied gross for pooled Russell k=1 is ~16.3%/yr** (derived from net −4.23%
+  plus 20.09%/yr drag at 20 bp).
+- **The Russell panel is already liquidity-screened** at `dollar_vol_20 >= $1M`
+  (`analysis/price_features.py:141`) and has **no** row-level price floor, so the
+  pre-registered `>= $10M` / `>= $5` tradability sensitivity is a filter on the
+  stored panel, not a rebuild.
+
+### Cost arithmetic at the locked k=1
+
+Annual cost drag at Russell k=1 turnover (0.9660), both legs charged:
+
+| Primary cost | Drag | Gross alpha needed over own benchmark |
+|---|---:|---:|
+| Large, 6 bp | 6.0%/yr | ≥ ~6 pp/yr |
+| Mid, 20 bp | 20.1%/yr | ≥ ~20 pp/yr |
+| Small, 50 bp | 50.2%/yr | ≥ ~50 pp/yr |
+
+Against an implied pooled k=1 gross of ~16.3%/yr, the mid bucket needs roughly
+double and the small bucket roughly triple the pooled gross alpha. This is
+arithmetic settled before any return is computed, and it is the single most
+consequential fact for this study.
+
+### Known confounds and artifacts
+
+- **Delisting bias scales inversely with size.** Shumway (1997): average omitted
+  delisting return −30%, costing the smallest decile 5.21 pp/yr. Shumway &
+  Warther (1999) find no evidence a size effect ever existed on Nasdaq once
+  corrected. Our data is current-members-only (4,004 of 6,214 historical members
+  have no prices), so this bias is present and largest exactly where we are
+  testing.
+- **Costs by cap tier.** TAQ effective spreads (Jahan-Parvar & Zikes 2019,
+  2003–2017): S&P 500 6.1 bp, S&P 400 9.1 bp, S&P 600 20.0 bp. A 2016–2022 TAQ
+  decile study puts the bottom three NYSE deciles at 34.6–45.6 bp. Our 6 bp large
+  primary is exactly the measured large-cap spread, leaving no room for fees or
+  impact. Our mid→small step (2.5×) is shallower than every measured spread ratio
+  (2.2×–3.4×), so **50 bp looks low for the small sleeve**.
+- **Order size versus liquidity.** Russell 2000 median daily dollar volume is
+  ~$6.1M. At k=1 the whole account (~USD 1M) is one name, i.e. ~16% of median
+  ADV in a single trade; even a $100k order is ~1.6% of ADV, where 1%-ADV micro
+  impact is already 18–45 bp. **The small bucket is not executable at USD 1M.**
+- **Opening-auction execution.** The repo executes at the open. Small-cap opening
+  auctions clear a median of ~$73k, so a $100k order cannot be absorbed there,
+  and Wu/Goyal/Jegadeesh conclude the opening auction is unlikely to minimize
+  price impact.
+- **Futu fees are per-share**, so explicit cost is a function of share price:
+  ~$0.0129/share all-in for non-US residents equals 25.8 bp at $5/share, 12.9 bp
+  at $10, 6.5 bp at $20, 2.6 bp at $50. US residents pay $0. The small bucket has
+  the lowest prices and therefore the highest explicit fee.
+- **Benchmark population mismatch.** Every existing benchmark averages over *all*
+  in-universe names with prices (up to ~2,548) and charges zero cost, while the
+  strategy can only pick feature-eligible names (934–1,937). The bucket benchmark
+  population must be specified.
+- **Panel-wide rank features.** Three of the 40 features (`log_price`,
+  `log_dollar_vol_20`, `amihud_60`) are cross-sectional ranks computed over the
+  whole panel, so they are near-degenerate inside a bucket.
+- **Sector dummies are baked in from a Nov-2026 snapshot** — a second look-ahead
+  alongside the size buckets.
+- **The 2013 membership snapshot is missing**, so the 2012 snapshot governs two
+  years.
+- **The Russell study lacks the open-time state update** that this framing locks;
+  the same defect cost 1.24 pp of CAGR in the union study.
+- **The 2022–2023 holdout is unreliable.** On the same 249-day window, changing
+  only the model head moves CAGR from −25.58% (LTR) to +145.38% (regression) at
+  6 bp — a 171 pp specification sensitivity whose winner still has a CI spanning
+  zero.
+
+### Prior effect sizes
+
+- **Size gradient is ambiguous, split along gross versus net.** Gross alpha
+  favours small caps (Cakici et al. 2023: ML six-factor alpha 2.37%/mo small vs
+  0.99%/mo large), and Avramov/Cheng/Metzker (2023) find profitability
+  concentrated in microcap, distressed and illiquid names. But Israel &
+  Moskowitz (2013, 1927–2011) find momentum has "no reliable relation with size",
+  and Novy-Marx & Velikov (2016) show high-turnover microcap gross 1.77%/mo
+  becomes **net −0.66%/mo**.
+- **Turnover, not size, is the binding constraint.** Novy-Marx & Velikov find
+  buy/hold spreads (stricter entry than maintenance) are the single most effective
+  cost mitigation; FAJ (2024) finds banding beats naive frequency reduction.
+- **Decay is not why small caps should fail.** McLean & Pontiff (2016) find
+  post-publication decay is *greater* for cheap-to-arbitrage large/liquid
+  portfolios, so slower small-cap decay is a genuine counterpoint to the
+  cost-only story.
+- **Concentration.** k=1 is below every diversification threshold in the
+  literature, and the μ/σ² ratio may invert the gradient because small-cap
+  variance and beta are mismeasured (lagged beta 0.31 for the smallest decile).
+  This last point is inference, not literature.
+
+### Relationship to prior work
+
+This is a new test, not a replication. No study evaluates a long-only top-1 or
+top-10 book against a bucket's own equal-weight benchmark, and no repository
+result stratifies by size. The closest adjacent evidence is the pooled Russell
+Kalman result, which is already negative at every tested k and cost.
+
+### Design implications
+
+1. Lock the **model fit scope**: fit panel-wide and restrict *selection* to each
+   bucket (recommended, matches the live model's architecture and is coherent
+   with panel-wide rank features), or fit separately per bucket (isolates
+   within-bucket skill but shrinks cross-sections to 500 names and makes the
+   panel-wide rank features inconsistent).
+2. Lock the **benchmark population**: equal weight over feature-eligible names in
+   the bucket (recommended, matches the strategy's opportunity set) or over all
+   in-universe names with prices.
+3. Lock the **benchmark cost convention**: charge the same per-side cost on the
+   benchmark's own turnover. No existing benchmark charges anything, and an
+   equal-weight basket of ~1,211 names has far lower turnover than a top-1 sleeve.
+4. **Revise the primary costs.** 6 bp is exactly the measured large-cap spread
+   with no room for fees or impact, and 50 bp looks low for small caps. Consider
+   10 / 25 / 60 bp with the 6/20/50/100 grid retained as sensitivity.
+5. **Account size must be specified per bucket.** At k=1 the small bucket is not
+   executable at USD 1M (~16% of median ADV). Either scale the account down for
+   the small bucket or declare the small bucket a signal test rather than an
+   execution test.
+6. **The mid and small primaries at k=1 are close to arithmetically
+   pre-determined to fail** given the cost drag versus implied gross. State this
+   as an expected result rather than a surprise.
+7. Report **break-even cost per bucket**, not CAGR alone, as the headline. The
+   repository's own noise floor (171 pp specification sensitivity) makes a single
+   CAGR comparison uninformative.
+8. Implement the **open-time state update**; do not reuse
+   `russell_kalman_study.py` as-is.
+9. Correct the **period start** to 2010-07-02, the first realized weekly signal.
+10. Reconcile the **name counts**: 2,211 (framing) versus 2,108 (saved
+    predictions), 2,546 (feature panel), 2,548 (priced), 6,214 (historical
+    members).
+11. Treat the **2022–2023 subperiod as descriptive only**; it is demonstrably
+    unstable to specification.
+12. Report the **delisting-bias magnitude** as a stated limitation for the small
+    bucket, not as a fixable defect — the data cannot recover delisted names.
+
+### Sources
+
+Repository: `analysis/russell_kalman_study.py`, `analysis/russell_study.py`,
+`analysis/price_features.py`, `analysis/adaptive_kalman.py`,
+`analysis/kalman_topk_study.py`, `analysis/alpaca_backtest.py`, and the JSONs
+under `data/results/2026-11-30-russell3000-kalman-exploratory/` and
+`data/results/2026-11-30-russell3000-price-exploratory/`. Surveys:
+`data/results/2026-12-07-size-sleeve-prior/{repo-size,alpha-size,cost-size}.md`.
+
+External (selected): Jahan-Parvar & Zikes (2019) FEDS 2019-051; Novy-Marx &
+Velikov (2016) RFS; Israel & Moskowitz (2013) JFE; Shumway (1997) JF; Shumway &
+Warther (1999) JF; Cakici et al. (2023); Avramov, Cheng & Metzker (2023)
+Management Science; McLean & Pontiff (2016) JF; Wu, Goyal & Jegadeesh (2026)
+JFQA; Frazzini, Israel & Moskowitz (2018) SSRN 3229719.
