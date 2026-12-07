@@ -396,8 +396,11 @@ def bootstrap(D, W, costs=COSTS, B=B, mean_block=MEAN_BLOCK, seed=SEED):
         y = delta[b]
         for j in range(len(costs) - 1):
             if (y[j] >= 0) != (y[j + 1] >= 0):
-                c_star[b] = np.interp(
-                    0.0, [y[j], y[j + 1]], [costs[j], costs[j + 1]]
+                # Manual interpolation; xp may be decreasing.
+                c_star[b] = costs[j] + (
+                    (costs[j + 1] - costs[j])
+                    * (0.0 - y[j])
+                    / (y[j + 1] - y[j])
                 )
                 break
 
@@ -428,9 +431,11 @@ def bootstrap(D, W, costs=COSTS, B=B, mean_block=MEAN_BLOCK, seed=SEED):
             for j in range(len(costs))
         ],
         "break_even_cost_point": _break_even_point(point, costs),
-        "break_even_cost_ci": [
-            float(x) for x in np.nanpercentile(c_star, [2.5, 97.5])
-        ] if np.isfinite(c_star).any() else None,
+        "break_even_cost_ci": (
+            [float(x) for x in np.nanpercentile(c_star, [2.5, 97.5])]
+            if np.isfinite(c_star).mean() >= 0.5
+            else None
+        ),
         "break_even_outside_grid_fraction": float(np.mean(~np.isfinite(c_star))),
         "hac_se_5p4": se,
         "hac_t_5p4": float(d_primary.mean() / se),
@@ -443,7 +448,10 @@ def _break_even_point(delta, costs):
     for j in range(len(costs) - 1):
         if (delta[j] >= 0) != (delta[j + 1] >= 0):
             return float(
-                np.interp(0.0, [delta[j], delta[j + 1]], [costs[j], costs[j + 1]])
+                costs[j]
+                + (costs[j + 1] - costs[j])
+                * (0.0 - delta[j])
+                / (delta[j + 1] - delta[j])
             )
     return None
 
