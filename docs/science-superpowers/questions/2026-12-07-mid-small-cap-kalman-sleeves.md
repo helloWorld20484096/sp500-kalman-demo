@@ -202,18 +202,19 @@ partially blocked from fetching primary documents; their figures are tagged
 
 ### Cost arithmetic at the locked k=1
 
-Annual cost drag at Russell k=1 turnover (0.9660), both legs charged:
+Annual cost drag at Russell k=1 switch rate (0.9660), both legs charged
+(`104 × p × c`):
 
-| Primary cost | Drag | Gross alpha needed over own benchmark |
-|---|---:|---:|
-| Large, 6 bp | 6.0%/yr | ≥ ~6 pp/yr |
-| Mid, 20 bp | 20.1%/yr | ≥ ~20 pp/yr |
-| Small, 50 bp | 50.2%/yr | ≥ ~50 pp/yr |
+| Bucket | Old primary | Drag | Corrected primary | Drag | Gross alpha needed |
+|---|---:|---:|---:|---:|---:|
+| Large | 6 bp | 6.0%/yr | 6 bp (spread+impact, fees separate) | 6.0%/yr | ≥ ~6 pp/yr |
+| Mid | 20 bp | 20.1%/yr | **30–40 bp** | 30–40%/yr | ≥ ~30 pp/yr |
+| Small | 50 bp | 50.2%/yr | **80–150 bp** | 80–151%/yr | ≥ ~80 pp/yr |
 
 Against an implied pooled k=1 gross of ~16.3%/yr, the mid bucket needs roughly
-double and the small bucket roughly triple the pooled gross alpha. This is
-arithmetic settled before any return is computed, and it is the single most
-consequential fact for this study.
+double and the small bucket roughly five to nine times the pooled gross alpha.
+This is arithmetic settled before any return is computed, and it is the single
+most consequential fact for this study.
 
 ### Known confounds and artifacts
 
@@ -223,20 +224,41 @@ consequential fact for this study.
   corrected. Our data is current-members-only (4,004 of 6,214 historical members
   have no prices), so this bias is present and largest exactly where we are
   testing.
-- **Costs by cap tier.** TAQ effective spreads (Jahan-Parvar & Zikes 2019,
-  2003–2017): S&P 500 6.1 bp, S&P 400 9.1 bp, S&P 600 20.0 bp. A 2016–2022 TAQ
-  decile study puts the bottom three NYSE deciles at 34.6–45.6 bp. Our 6 bp large
-  primary is exactly the measured large-cap spread, leaving no room for fees or
-  impact. Our mid→small step (2.5×) is shallower than every measured spread ratio
-  (2.2×–3.4×), so **50 bp looks low for the small sleeve**.
-- **Order size versus liquidity.** Russell 2000 median daily dollar volume is
-  ~$6.1M. At k=1 the whole account (~USD 1M) is one name, i.e. ~16% of median
-  ADV in a single trade; even a $100k order is ~1.6% of ADV, where 1%-ADV micro
-  impact is already 18–45 bp. **The small bucket is not executable at USD 1M.**
-- **Opening-auction execution.** The repo executes at the open. Small-cap opening
-  auctions clear a median of ~$73k, so a $100k order cannot be absorbed there,
-  and Wu/Goyal/Jegadeesh conclude the opening auction is unlikely to minimize
-  price impact.
+- **Costs by cap tier (corrected for k=1, USD 1M single-name sizing).** TAQ
+  effective spreads (Jahan-Parvar & Zikes 2019, 2003–2017): S&P 500 6.1 bp,
+  S&P 400 9.1 bp, S&P 600 20.0 bp. But at k=1 the order is a **block, not a retail
+  trade**. SEC Office of Analytics and Research (April 2018, Q4 2017 TAQ, 1,994
+  Russell 2000 names): median ADV 260,103 shares at median price $23.62 implies
+  median daily dollar volume **~$6.1M**, so USD 1M is **~16% of ADV** for a median
+  R2000 name. By ADV bucket: >100K shares/day (75% of names) → **10.3% of ADV**;
+  50–100K (11%) → **54%**; ≤50K (15%) → **175%**. At 10% participation that is
+  1.0 / 5.4 / **17.5 trading days** to execute, against a 5-day rebalance horizon
+  that must cover both an exit and an entry. **For 15% of R2000 names the trade is
+  not executable within a weekly rebalance at any price.**
+- **Measured block costs are 4–7× the 50 bp assumption.** Keim & Madhavan (1996,
+  RFS), 5,625 upstairs blocks in DFA's small-cap buy list (median cap $77M,
+  median block price $8.38): mean temporary price effect **284 bp**, NASDAQ blocks
+  **328 bp** vs NYSE/AMEX **186 bp**. Kissell (2024) prices a 10%-of-ADV full-day
+  VWAP at 28.9 bp small / 77.5 bp micro. Wu/Goyal/Jegadeesh's square-root model is
+  validated only below ~5% of ADV, so our footprint is outside its range. The
+  defensible central estimate for a median R2000 name at USD 1M is
+  **80–150 bp per side** — assembled from three non-overlapping sources, not a
+  measured figure for this exact trade.
+- **Revised cost ladder.** Mid cap should rise from 20 bp to **~30–40 bp** (4–10%
+  of ADV; impact 18–36 bp plus a 9–13 bp spread). Large cap 6 bp survives on
+  impact grounds (0.05–2.6% of ADV) but should be treated as spread+impact only,
+  with fees modelled separately.
+- **Opening-auction execution is physically unavailable in the small sleeve.** At
+  USD 1M the order is ~13.7× the entire median microcap opening auction (~$73k).
+- **LULD halt concentration.** At k=1 a single halt impairs 100% of a sleeve
+  rather than 10%. ~11% of Tier 2 stocks paused in the SEC's Phase II window, and
+  a Tier 2 pause occurred on 100% of trading days.
+- **Turnover arithmetic at k=1.** `analysis/backtest.py:74` charges
+  `turnover × 2 × cost_bps_side` with `turnover = 1.0` on a top-1 name change, so
+  annual cost = `104 × p × c`. At the measured Russell k=1 switch rate (0.966) and
+  80–150 bp, the small sleeve needs **80–151%/yr gross alpha to break even**; at
+  the agent's p=0.7 illustration, 58–109%/yr. For reference the live large-cap
+  model's gross is ~50%/yr.
 - **Futu fees are per-share**, so explicit cost is a function of share price:
   ~$0.0129/share all-in for non-US residents equals 25.8 bp at $5/share, 12.9 bp
   at $10, 6.5 bp at $20, 2.6 bp at $50. US residents pay $0. The small bucket has
@@ -300,13 +322,16 @@ Kalman result, which is already negative at every tested k and cost.
 3. Lock the **benchmark cost convention**: charge the same per-side cost on the
    benchmark's own turnover. No existing benchmark charges anything, and an
    equal-weight basket of ~1,211 names has far lower turnover than a top-1 sleeve.
-4. **Revise the primary costs.** 6 bp is exactly the measured large-cap spread
-   with no room for fees or impact, and 50 bp looks low for small caps. Consider
-   10 / 25 / 60 bp with the 6/20/50/100 grid retained as sensitivity.
-5. **Account size must be specified per bucket.** At k=1 the small bucket is not
-   executable at USD 1M (~16% of median ADV). Either scale the account down for
-   the small bucket or declare the small bucket a signal test rather than an
-   execution test.
+4. **Revise the primary costs.** At k=1 and USD 1M the correct ladder is roughly
+   **6 bp large (spread+impact only, fees separate), 30–40 bp mid, 80–150 bp
+   small** — not 6/20/50. Retain 6/20/50/100/150 as a sensitivity grid.
+5. **The small sleeve at k=1 and USD 1M should not be run as an execution test.**
+   The order is ~16% of median ADV, takes 1.0–17.5 days to execute at 10%
+   participation against a 5-day horizon, is 13.7× the median opening auction, and
+   needs 80–151%/yr gross alpha to break even. Options: cap the sleeve at
+   ~USD 150–250k per name with a hard trailing 20–30-day *median* dollar-volume
+   floor of ~$10M; drop weekly rebalancing in that sleeve; or declare it a
+   signal-only test.
 6. **The mid and small primaries at k=1 are close to arithmetically
    pre-determined to fail** given the cost drag versus implied gross. State this
    as an expected result rather than a surprise.
