@@ -1,6 +1,6 @@
 # Pre-registration: daily vs weekly union Kalman top-1
 
-**Frozen at commit:** _to be stamped by `prereg.sh freeze`_
+**Frozen at commit:** f9c1cf7885e994b4ac1bd97aa1b1fb559307e78b
 **Question doc:** `docs/science-superpowers/questions/2026-12-07-daily-vs-weekly-kalman.md`
 **Analysis plan:** `docs/science-superpowers/plans/2026-12-07-daily-vs-weekly-kalman.md`
 
