@@ -2,91 +2,91 @@
   "signal_date": "2026-12-04",
   "valid_from": "2026-12-07",
   "valid_until": "2026-12-13",
-  "data_as_of": "2026-12-04",
-  "generated_at": "2026-12-08T07:40:12.119127+00:00",
+  "data_as_of": "2026-12-07",
+  "generated_at": "2026-12-08T08:04:47.327846+00:00",
   "picks": [
     {
       "rank": 1,
-      "ticker": "CHTR",
-      "name": "Charter Communications",
+      "ticker": "CMCSA",
+      "name": "Comcast Corporation Class A Common Stock",
       "sector": "Communication Services",
       "score_pct": 100.0,
-      "close": 150.29
+      "close": 25.16
     },
     {
       "rank": 2,
-      "ticker": "ECHO",
-      "name": "EchoStar",
-      "sector": "Communication Services",
+      "ticker": "BR",
+      "name": "Broadridge Financial Solutions",
+      "sector": "Industrials",
       "score_pct": 99.8,
-      "close": 90.59
+      "close": 186.75
     },
     {
       "rank": 3,
-      "ticker": "EQT",
-      "name": "EQT Corporation",
+      "ticker": "COP",
+      "name": "ConocoPhillips",
       "sector": "Energy",
       "score_pct": 99.6,
-      "close": 50.19
+      "close": 136.01
     },
     {
       "rank": 4,
-      "ticker": "EXE",
-      "name": "Expand Energy",
-      "sector": "Energy",
+      "ticker": "NWSA",
+      "name": "News Corp (Class A)",
+      "sector": "Communication Services",
       "score_pct": 99.4,
-      "close": 84.7
+      "close": 26.53
     },
     {
       "rank": 5,
-      "ticker": "TTWO",
-      "name": "Take-Two Interactive Software, Inc. Common Stock",
+      "ticker": "OMC",
+      "name": "Omnicom Group",
       "sector": "Communication Services",
       "score_pct": 99.2,
-      "close": 232.38
+      "close": 94.44
     }
   ],
   "latest_ranking": [
     {
       "rank": 1,
-      "ticker": "CHTR",
-      "name": "Charter Communications",
-      "sector": "Communication Services",
+      "ticker": "LYB",
+      "name": "LyondellBasell",
+      "sector": "Materials",
       "score_pct": 100.0,
-      "close": 150.29
+      "close": 53.38
     },
     {
       "rank": 2,
-      "ticker": "ECHO",
-      "name": "EchoStar",
-      "sector": "Communication Services",
+      "ticker": "APA",
+      "name": "APA Corporation",
+      "sector": "Energy",
       "score_pct": 99.8,
-      "close": 90.59
+      "close": 44.37
     },
     {
       "rank": 3,
-      "ticker": "EQT",
-      "name": "EQT Corporation",
-      "sector": "Energy",
+      "ticker": "CTAS",
+      "name": "Cintas Corporation Common Stock",
+      "sector": "Industrials",
       "score_pct": 99.6,
-      "close": 50.19
+      "close": 220.14
     },
     {
       "rank": 4,
-      "ticker": "EXE",
-      "name": "Expand Energy",
+      "ticker": "COP",
+      "name": "ConocoPhillips",
       "sector": "Energy",
       "score_pct": 99.4,
-      "close": 84.7
+      "close": 136.01
     },
     {
       "rank": 5,
-      "ticker": "TTWO",
-      "name": "Take-Two Interactive Software, Inc. Common Stock",
+      "ticker": "CMCSA",
+      "name": "Comcast Corporation Class A Common Stock",
       "sector": "Communication Services",
       "score_pct": 99.2,
-      "close": 232.38
+      "close": 25.16
     }
   ],
-  "latest_ranking_as_of": "2026-12-04"
+  "latest_ranking_as_of": "2026-12-07"
 }
