@@ -30,9 +30,10 @@ not create signal.
   (NDX is a look-ahead upper bound), the same panel as the prior daily study.
 - **Period:** daily decisions 2015-01-01 → 2026-11-27; holdout
   2025-11-01 → 2026-11-27.
-- **Signal:** the existing daily adaptive Kalman, same 30 price/volume
-  features, same q/r constants, ranked by μ/σ²; only the label and feature
-  timing change by component.
+- **Signal:** the existing daily adaptive Kalman, same 40 features (30
+  price/volume + 10 GICS sector dummies) as the prior daily arm, same q/r
+  constants, ranked by μ/σ²; only the label and feature timing change by
+  component.
 
 **Key variables (operationalized):**
 
@@ -52,7 +53,7 @@ not create signal.
 - **Predictor / exposure:** label component (overnight vs intraday vs
   combined), with feature timing matched to the component. No feature-set,
   label-horizon, or q/r change.
-- **Covariates / controls:** identical universe, 30 features, state constants
+- **Covariates / controls:** identical universe, 40 features, state constants
   (`ALPHA=0.05`, `Q0`, `R0`, `P0`, q/r bounds), period, and 5.4 bps per-side
   cost across components; the weekly 5-day arm on the same panel and cost is
   the benchmark.

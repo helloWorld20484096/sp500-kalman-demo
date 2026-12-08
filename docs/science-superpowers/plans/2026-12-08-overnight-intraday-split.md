@@ -56,7 +56,8 @@ descriptive and does not by itself justify a switch.
   entry/exit prices and features; at least 50 names per daily cross-section for
   the pooled model (same gate as the prior daily study). No sector eligibility
   filter (that was the sector study).
-- **Features/model:** the 30 `PRICE_FEATURES`, fillna 0.5; the adaptive Kalman
+- **Features/model:** the 40 `MODEL_FEATURES` (30 price/volume + 10 sector
+  dummies), fillna 0.5; the adaptive Kalman
   with the fixed audited constants (`ALPHA=0.05`, `Q0=1e-6`, `R0=0.0025`,
   `P0=10.0`, same q/r bounds). No feature, label-horizon, or q/r tuning.
 - **Portfolio:** single name, top-1 by μ/σ², equal full capital; turnover 2 on
@@ -106,7 +107,7 @@ combined = op.shift(-2) / op.shift(-1) - 1.0
 
 - [ ] **Step 2: Attach features and eligibility**
 
-Merge the 30 features on `(date, ticker)`. For the overnight arm, use the
+Merge the 40 features (30 price/volume + 10 dummies) on `(date, ticker)`. For the overnight arm, use the
 feature row from the **previous trading day** (`shift(1)` within ticker); for
 the intraday and combined arms, use the same-day close features. Merge
 `in_universe`; require the entry/exit prices to be finite and the relevant
@@ -115,8 +116,8 @@ features to exist. Drop a name if its component label is NaN.
 - [ ] **Step 3: Validate structure**
 
 Run `python -m analysis.overnight_intraday_panel --check`. Expected: daily
-dates 1996→2026; 30 features; the overnight and intraday label means are finite
-and inside [−0.5, 0.5]; the compounded identity
+dates 1996→2026; 40 features; the 1%/99% label quantiles are inside
+[−0.5, 0.5] (extremes reported); the compounded identity
 `(1 + open_to_open_{t+1→t+2}) = (1 + intraday_{t+1})(1 + overnight_{t+1})`
 holds to 1e-10 on non-missing rows; no null entry/exit prices in eligible
 rows; the cross-section size ≥50 per date; feature-date < entry-time for every
@@ -162,6 +163,10 @@ known coefficient, zero intraday). Run both replays and confirm:
 - the no-lookahead assertions pass under a future-label perturbation;
 - a null synthetic panel yields IC ~0.
 If any check fails, stop and report.
+
+Initial synthetic run (seed 20261208) passes all four checks: overnight IC
+0.972, intraday IC −0.001, null overnight IC −0.009, no-lookahead true.
+Artifact: `data/results/2026-12-08-overnight-intraday/validation_synthetic.json`.
 
 - [ ] **Step 3: Commit**
 
