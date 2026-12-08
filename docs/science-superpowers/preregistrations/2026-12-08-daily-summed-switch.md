@@ -1,6 +1,6 @@
 # Pre-registration: daily-summed predictability with cost-aware switches
 
-**Frozen at commit:** (stamped by prereg.sh freeze)
+**Frozen at commit:** 2fafe206ed14af03f6f8e1e1081091037982ca70
 **Question doc:** `docs/science-superpowers/questions/2026-12-08-daily-summed-switch.md`
 **Analysis plan:** `docs/science-superpowers/plans/2026-12-08-daily-summed-switch.md`
 
