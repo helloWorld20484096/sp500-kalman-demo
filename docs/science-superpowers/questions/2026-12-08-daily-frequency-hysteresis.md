@@ -1,5 +1,11 @@
 # Daily-frequency Kalman with a minimum hold and cost-based hysteresis
 
+**Status:** Superseded on 2026-12-08 before execution. The prior-work review
+found the fixed 1-day signal is the binding constraint, not the holding rule;
+the investigation pivoted to the signal-level study (overnight/intraday label
+split, label horizon, q/r frequency calibration). No backtest of this framing
+was run.
+
 **Research question:** In the daily union Kalman top-1 strategy, does a
 single-name portfolio with a 3-trading-day minimum hold and a cost-based μ
 switch band (switch only when the challenger's predicted 1-day return exceeds
