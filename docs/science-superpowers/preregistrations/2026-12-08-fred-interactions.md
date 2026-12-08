@@ -1,6 +1,6 @@
 # Pre-registration: FRED macro interactions in the weekly Kalman
 
-**Frozen at commit:** (stamped by prereg.sh freeze)
+**Frozen at commit:** 7b202966fa99a1474b64e90282546badb22f53b8
 **Question doc:** `docs/science-superpowers/questions/2026-12-08-fred-interactions.md`
 **Analysis plan:** `docs/science-superpowers/plans/2026-12-08-fred-interactions.md`
 
