@@ -112,9 +112,32 @@ jobs:
             echo "site unchanged (data $new_key)"
             exit 0
           fi
+          # Keep the freshly generated files, then replay them on the latest
+          # master so a concurrent human commit cannot reject the push.
+          cp site/index.html /tmp/site_index_generated.html
+          if [ -f site/picks.json ]; then
+            cp site/picks.json /tmp/site_picks_generated.json
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add site/index.html
-          if [ -f site/picks.json ]; then git add site/picks.json; fi
-          git commit -m "chore(site): refresh daily snapshot ($new_key) [skip ci]"
-          git push origin HEAD:master
+          for attempt in 1 2 3; do
+            git fetch origin master
+            git reset --hard origin/master
+            cp /tmp/site_index_generated.html site/index.html
+            if [ -f /tmp/site_picks_generated.json ]; then
+              cp /tmp/site_picks_generated.json site/picks.json
+            fi
+            git add site/index.html
+            if [ -f site/picks.json ]; then git add site/picks.json; fi
+            if git diff --cached --quiet; then
+              echo "snapshot already current on origin/master"
+              exit 0
+            fi
+            git commit -m "chore(site): refresh daily snapshot ($new_key) [skip ci]"
+            if git push origin HEAD:master; then
+              exit 0
+            fi
+            echo "push rejected (attempt $attempt); retrying on latest master"
+          done
+          echo "could not push the site snapshot after 3 attempts" >&2
+          exit 1
