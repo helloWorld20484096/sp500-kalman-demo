@@ -1,27 +1,31 @@
 # Sector-specific Kalman models vs the pooled union model
 
-**Research question:** In the weekly S&P 500 + Nasdaq-100 union universe, does
-replacing the single pooled 40-feature Kalman model with 11 separate GICS-sector
-Kalman models (30 price/volume features each, minimum 15 names per sector-week,
-global top-k selection) improve the net performance of the weekly top-k
-portfolio?
+**Research question:** In the weekly S&P 500 + Nasdaq-100 union universe, do
+sector-varying feature slopes — estimated with a hierarchical partial-pooling
+Kalman model that shrinks 11 GICS-sector slope deviations toward the pooled fit,
+with fully separate per-sector models as a stress test — improve the net
+performance of the weekly top-k portfolio?
 
 **Background / motivation:** The live union model is a pooled cross-sectional
 Kalman filter with 30 price/volume features plus 10 additive GICS sector dummies.
 The dummies let sector averages differ, but every sector shares one set of
 feature slopes. If momentum, volatility, or volume effects differ by sector, a
-per-sector model could rank stocks better. This study informs one decision:
-whether to replace the live pooled model with sector-specific models. A negative
+sector-varying model could rank stocks better. Prior work (survey below) shows
+that fully separate 30-slope models are underdetermined at 15–28 names per
+sector-week, while partial pooling is the defensible estimator; long-only
+evidence favors retaining sector information. This study informs one decision:
+whether to replace the live pooled model with a sector-varying model. A negative
 result is also useful — it leaves the simpler pooled model in place. The live
 site displays the model's ranking but does not trade; no live change is made
 during the study.
 
 **Hypotheses:**
 
-- **H0 (null):** the per-sector arm's net CAGR minus the pooled arm's net CAGR is
-  ≤ 0.
+- **H0 (null):** the hierarchical sector-varying model's net CAGR minus the
+  pooled model's net CAGR is ≤ 0.
 - **H1 (alternative, directional):** the difference is > 0, because
-  sector-specific slopes capture heterogeneous feature efficacy.
+  sector-varying slopes capture heterogeneous feature efficacy. The fully
+  separate arm is a stress test, not the primary test of H1.
 - **Secondary outcomes:** net Sharpe, maximum drawdown, annual turnover, and
   weekly cross-sectional rank IC. A gain only in drawdown or only in IC does not
   count as improved performance for the switch decision.
@@ -47,52 +51,63 @@ during the study.
   side. Top-5 is reported diagnostically. Sharpe, maximum drawdown, annual
   turnover, and weekly cross-sectional Spearman rank IC (score vs next-week
   return, HAC t) are secondary.
-- **Predictor / exposure:** model structure. Three arms use the same eligible
+- **Predictor / exposure:** model structure. Four arms use the same eligible
   universe, weekly label, holding period, costs, and fixed self-tuning Kalman
   constants (`ALPHA=0.05`, `Q0=1e-6`, `R0=0.0025`, `P0=10.0`, same q/r bounds;
   no per-arm tuning):
   1. **Pooled-live (baseline):** current pooled model, 30 price/volume features
      plus 10 sector dummies.
-  2. **Per-sector (treatment):** 11 independent Kalman states, one per GICS
-     sector, using the 30 price/volume features only. Sector dummies are
-     constant within a sector and are dropped.
-  3. **Pooled-30 (control):** pooled model with the same 30 price/volume
-     features and no sector dummies, to separate "sector split" from "dropping
-     dummies".
+  2. **Hierarchical (primary treatment):** partial pooling — common slopes plus
+     11 GICS-sector random slopes shrunk toward the pooled fit (empirical-Bayes
+     or hierarchical Kalman prior), scored on a common predictive-variance
+     scale.
+  3. **Fully separate (stress test):** 11 independent Kalman states, 30
+     price/volume features each, minimum 15 names per sector-week; scores
+     standardized within sector before global selection, with the raw-score
+     version reported as a diagnostic only.
+  4. **Pooled-30 (control):** pooled model with the same 30 price/volume
+     features and no sector dummies, to separate "sector information" from
+     "dropping dummies".
 - **Covariates / controls:** identical eligible stock-weeks across arms;
   identical label construction and no-lookahead state timing (state used for a
   week's score is updated only with prior observable labels); identical cost and
   holding conventions. Sector assignment is taken from the universe's `sector`
   column; label coverage is a stated limitation, not a covariate.
 
-**What counts as an answer:** H1 is supported only if the per-sector arm beats
+**What counts as an answer:** H1 is supported only if the hierarchical arm beats
 **both** pooled arms on full-sample and holdout net CAGR, the paired stationary
 bootstrap 95% CI for the difference excludes zero, and Sharpe does not fall by
 more than 0.10 while maximum drawdown does not worsen by more than 5 percentage
 points (provisional tolerances to be locked in pre-registration). Otherwise the
-decision is **no switch**. The primary comparison is net top-1 CAGR; all other
-arms, metrics, and subgroups are secondary and do not by themselves justify a
-switch.
+decision is **no switch**. The fully separate arm is a stress test: it is
+reported in full but cannot by itself justify a switch. The primary comparison
+is net top-1 CAGR; all other metrics and subgroups are secondary.
 
 **Scope & exclusions:**
 
-- Out of scope: partial pooling/hierarchical models, sector-neutral portfolio
-  construction (global top-k selection is fixed), compact feature sets,
-  point-in-time sector labels (not currently available), and any live-site or
-  live-model change during the study.
+- Out of scope: sector-neutral portfolio construction (global top-k selection is
+  fixed), compact feature sets, point-in-time sector labels (not currently
+  available), and any live-site or live-model change during the study.
 - **Small-sector risk:** 5 of 11 sectors have 16–28 names per week
   (Communication Services 16, Energy 17, Materials 21, Real Estate 24,
   Utilities 28), so their per-sector estimates are noisy and prior-dominated.
-  The ≥15-name rule keeps them in the primary arm by design; a secondary
-  robustness check restricts to sectors with ≥30 names.
-- **Cross-sector score scale:** each sector model has its own observation
-  variance and coefficient uncertainty, so raw μ/σ² is not guaranteed to be
-  comparable across sectors. The primary ranks raw μ/σ² globally (as requested);
-  a pre-specified robustness check ranks within sector (percentile) before
-  global selection.
+  The hierarchical arm handles them by shrinkage; the ≥15-name rule retains them
+  in the stress-test arm by design; a secondary robustness check restricts to
+  sectors with ≥30 names.
+- **Cross-sector score scale:** each separately estimated sector model has its
+  own observation variance and coefficient uncertainty, so raw μ/σ² is not
+  guaranteed to be comparable across sectors. The hierarchical arm scores on a
+  common predictive scale; the fully separate arm standardizes scores within
+  sector before global selection, with raw scores reported as a diagnostic.
 - **Sector-label look-ahead:** labels come from a Nov-2026 snapshot, not a
   point-in-time history. The pooled model already uses sector dummies from this
-  snapshot; the per-sector assignment makes the dependence stronger.
+  snapshot; sector-varying slopes make the dependence stronger. Pre-specified
+  mitigations: apply the 2016/2018/2023 GICS change dates where known, report
+  stable-cohort and reclassified-name exclusions, report label coverage by year,
+  and treat NDX results as an upper bound.
+- **Power:** the in-house MDE is about 60 pp/yr at 80% power; a few-pp
+  improvement is not detectable with ~620 weeks. Report confidence intervals
+  and treat an extended record window as a pre-specified power trade-off.
 - **Coverage:** about 21% of 2015 in-universe rows lack a sector label, falling
   to about 1% in 2026. Unlabeled names are excluded from all arms.
 - **Multiple comparisons:** 3 arms × 2 k values × full/holdout plus secondary
@@ -176,21 +191,19 @@ setting. The direct pooled-vs-sector literature is split: the long-only
 evidence favors retaining sector information, while the small-group evidence
 favors partial pooling over full separation.
 
-**Implications for the approved design (to resolve before analysis).**
+**Implications adopted in the revised design.**
 
-1. The approved fully separate arm is underdetermined with 15–28 names/week and
-   should be labeled a stress test; the defensible primary is a
+1. The fully separate arm is retained as a stress test; the primary is the
    hierarchical/partial-pooling model (sector random slopes shrunk toward
    pooled) scored on a common scale.
-2. Raw global μ/σ² across separate models is not comparable; use
-   pooled/hierarchical σ² or calibrated scores. Within-sector percentile is the
-   minimum fix but removes the sector component that long-only evidence says is
-   valuable.
+2. The hierarchical arm uses a common predictive scale; the fully separate arm
+   standardizes within sector before global selection. Within-sector
+   neutralization is not used for the hierarchical arm because long-only
+   evidence favors retaining the sector component.
 3. GICS/NDX look-ahead is P1: apply change dates, stable-cohort/reclassified
    exclusions, coverage reporting; treat NDX results as an upper bound.
-4. Power is a binding constraint (~60 pp/yr MDE). The study cannot detect a
-   modest improvement; report CIs and consider extending the record window for
-   power, with the look-ahead caveats.
+4. Power is a binding constraint (~60 pp/yr MDE). Report CIs and consider
+   extending the record window as a pre-specified power trade-off.
 
 **Key citations.** Gelman & Hill (2007), *Data Analysis Using Regression and
 Multilevel/Hierarchical Models*, CUP. Efron & Morris (1975), *JASA*
