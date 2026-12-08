@@ -79,3 +79,90 @@ rules are frozen in pre-registration.
 interactions (credit spread × beta, VIX × momentum, term spread ×
 value/volatility); vintage look-ahead and ALFRED; high-dimensional
 Kalman/state-space overfitting; prior effect sizes.
+
+## Prior-work survey (2026-12-08)
+
+**Bottom line.** Macro conditioning of the cross-section is real, but
+concentrated in short legs, market-neutral factor timing, macro-announcement
+windows, and crises. The one well-documented macro interaction (credit spread
+x beta) prices portfolio averages, not weekly long-only rankings. The
+in-house 50-interaction holdout (-7.4%) is consistent with base rates; 80
+interactions raise the overfitting burden rather than lowering it. The user
+keeps the 80-interaction primary; the PCA/small/prior-50/raw-macro variants
+are sensitivities, and the beat-CAGR bar is unchanged.
+
+**Macro interactions.** Jagannathan & Wang (1996) show a conditional CAPM
+with time-varying beta and a default-spread premium prices size/beta
+portfolios (cross-sectional R^2 from near zero to about 30% with market +
+premium, about 55% with a human-capital factor) [S]. The interaction is a
+pricing restriction on portfolio averages and needs the covariance between
+beta and the premium, not a z-scored spread times beta. Lewellen & Nagel
+(2006) find the required beta/premium variation implausibly large; the
+conditional CAPM fails. Stambaugh, Yu & Yuan (2012) interact eleven anomalies
+with sentiment: the effect is concentrated in the short leg, with long-leg
+coefficients largely insignificant. Daniel & Moskowitz (2016) scale momentum
+by a bear-market/volatility state; the gain is crash avoidance in long-short
+momentum. Savor & Wilson (2013, 2014) find 11.4 bp average excess return on
+macro-announcement days vs 1.1 bp otherwise, with over 60% of the annual
+equity premium earned on announcement days [S]; macro risk enters at release
+windows, not in stale 45-day-lagged monthly levels. Haddad, Kozak & Santosh
+(2020) time factor premia through five principal components, market-neutral;
+the dimensionality that survives is a few components, not 16 raw series x 5
+characteristics.
+
+**Vintage look-ahead.** Croushore (2011) documents that ALFRED vintages differ
+materially from final data and that evaluation must use the information set
+at the forecast origin. Koenig, Dolmas & Piger (2003) show the
+end-of-sample-vintage approach is biased and recommend real-time-vintage
+regressors. Guo (2009) finds out-of-sample return predictability (cay) is
+substantially weaker in real time because of revisions. Borup & Montes
+Schutte (2022) find first-release consumption growth produces a 2.95% risk
+premium versus 1.29% for final data [S]. Direction is object-dependent;
+magnitude is not trivial. Release-date alignment dominates lag choice: a
+45-day lag approximates a calendar but removes no revisions; ALFRED vintages
+at each origin solve both. The repo's `fred_weekly` is final-vintage, so the
+result is an upper bound.
+
+**High-dimensional state space.** 121 coefficients on ~620 weeks;
+interaction coefficients are identified from time-series variation, and the
+overlapping 63/252-day features plus persistent macro series leave effective
+independent observations far below 620. Huber, Kastner & Pfarrhofer (2025)
+show unregularized time-varying-parameter state-space models overfit S&P 500
+excess returns; global-local shrinkage on the state-innovation variances
+improves forecasts. Harvey, Liu & Zhu (2016) require t > 3.0; Chordia, Goyal &
+Saretto (2020) infer t ~ 3.4 from two million strategies [S]; Feng, Giglio &
+Xiu (2020) find most new factors redundant; Bailey & Lopez de Prado (2014)
+deflate the maximum Sharpe for the trial count; Zhu et al. (2023) handle 127
+FRED-MD series with sparse PCA rather than a full grid [S].
+
+**Design implications.** The survey recommends collapsing the macro block to
+2-4 principal components x five characteristics (10-20 interactions), using
+point-in-time z-scores per vintage, orthogonalizing/rank-normalizing the
+characteristics, nested expanding walk-forward with the holdout touched once,
+and requiring t > 3 on the incremental block. The user keeps the 80 as the
+primary; the PCA/small/prior-50/raw-macro variants are reported as
+sensitivities. For a long-only top-1, the documented effects are short-leg or
+market-neutral, so under the beat-CAGR bar the prior is low.
+
+**Key citations.** Jagannathan & Wang (1996), *Journal of Finance*
+51(1):3-53 (DOI unverified). Lewellen & Nagel (2006), *Journal of Finance*
+61(2):289-322 (DOI unverified). Stambaugh, Yu & Yuan (2012), *Journal of
+Financial Economics* 104(2):288-302 (DOI unverified). Daniel & Moskowitz
+(2016), *Journal of Financial Economics* 122(2):221-247,
+doi:10.1016/j.jfineco.2016.07.007. Savor & Wilson (2013), *Journal of
+Finance* 68(2):463-504 (DOI unverified); (2014), *Journal of Financial
+Economics* 113(2):271-292 (DOI unverified). Haddad, Kozak & Santosh (2020),
+*Review of Financial Studies* 33(11):5035-5071 (DOI unverified). Croushore
+(2011), *Journal of Economic Literature* 49(1):72-100,
+doi:10.1257/jel.49.1.72. Koenig, Dolmas & Piger (2003), *Review of Economics
+and Statistics* 85(3):618-628. Guo (2009), *Economic Inquiry* 47(1):81-97,
+doi:10.1111/j.1465-7295.2008.00169.x. Borup & Montes Schutte (2022),
+*Journal of Financial Markets* 59(B):100620,
+doi:10.1016/j.finmar.2021.100620. Huber, Kastner & Pfarrhofer (2025),
+*Empirical Economics* (details via survey). Harvey, Liu & Zhu (2016), *Review
+of Financial Studies* 29(1):5-68 (DOI unverified). Chordia, Goyal & Saretto
+(2020), *Review of Financial Studies* 33(8):3496-3539 (DOI unverified).
+Feng, Giglio & Xiu (2020), *Journal of Finance* 75(3):1327-1370 (DOI
+unverified). Bailey & Lopez de Prado (2014), *Journal of Portfolio
+Management* 40(5):94-107 (DOI unverified). Zhu et al. (2023) (details via
+survey; citation unverified).
