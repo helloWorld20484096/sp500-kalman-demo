@@ -1,6 +1,6 @@
 # Pre-registration: small EKF-trained network for the weekly top-1
 
-**Frozen at commit:** (stamped by prereg.sh freeze)
+**Frozen at commit:** 880b963c78384a9c2f996a72bcfe366a30f0f856
 **Question doc:** `docs/science-superpowers/questions/2026-12-08-ekf-network.md`
 **Analysis plan:** `docs/science-superpowers/plans/2026-12-08-ekf-network.md`
 
