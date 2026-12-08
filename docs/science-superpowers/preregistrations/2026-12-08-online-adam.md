@@ -1,6 +1,6 @@
 # Pre-registration: online Adam network for the weekly top-1
 
-**Frozen at commit:** (stamped by prereg.sh freeze)
+**Frozen at commit:** 8519261312e29504d397c8443a89764b02f1469d
 **Question doc:** `docs/science-superpowers/questions/2026-12-08-online-adam.md`
 **Analysis plan:** `docs/science-superpowers/plans/2026-12-08-online-adam.md`
 
