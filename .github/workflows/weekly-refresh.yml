@@ -4,9 +4,9 @@ name: weekly-refresh
 
 on:
   schedule:
-    # Daily after the US close (23:00 UTC = 07:00 HKT). The Friday run
-    # produces the new weekly signal; mid-week runs refresh prices and page
-    # metadata while keeping the same completed-week signal.
+    # Daily after the US close (23:00 UTC = 07:00 HKT). The page ranking is
+    # re-scored every day; the trading portfolio stays locked to the last
+    # completed week until Friday's close.
     - cron: "0 23 * * *"
   workflow_dispatch: {}
 
