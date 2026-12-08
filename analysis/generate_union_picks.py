@@ -16,6 +16,7 @@ from analysis.adaptive_kalman import replay
 SITE = config.REPO / "site"
 TEMPLATE = SITE / "template_union.html"
 OUT = SITE / "index.html"
+PICKS_JSON = SITE / "picks.json"
 PERF = SITE / "kalman_union_perf.json"
 PRICES = config.DERIVED / "sp500_ndx_union_prices.parquet"
 FEATURES = config.DERIVED / "sp500_price_features_ndx_union.parquet"
@@ -149,11 +150,31 @@ def render(date_str: str, picks: list[dict]) -> str:
     return template
 
 
+def picks_payload(date_str: str, picks: list[dict]) -> dict:
+    """Machine-readable signal for the execution bridge and other tools."""
+
+    signal = datetime.strptime(date_str, "%Y-%m-%d").date()
+    valid_from = _next_weekday(signal)
+    valid_until = valid_from + timedelta(days=6)
+    return {
+        "signal_date": date_str,
+        "valid_from": valid_from.isoformat(),
+        "valid_until": valid_until.isoformat(),
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "picks": picks,
+    }
+
+
 def main():
     date_str, picks = latest_picks(5)
     SITE.mkdir(parents=True, exist_ok=True)
     OUT.write_text(render(date_str, picks), encoding="utf-8")
+    PICKS_JSON.write_text(
+        json.dumps(picks_payload(date_str, picks), indent=2),
+        encoding="utf-8",
+    )
     print(f"wrote {OUT} | as of {date_str} | top: {picks[0]['ticker']} | {len(picks)} picks")
+    print(f"wrote {PICKS_JSON}")
 
 
 if __name__ == "__main__":

@@ -143,11 +143,11 @@
   <h1>今個星期，<span class="accent">Kalman 模型</span>揀邊幾隻美股？</h1>
   <p class="sub">用自適應 Kalman Filter（池化動態線性回歸）為標普 500 及納指 100（非重疊部分）股票每週排名。訊號喺每週最後一個交易日收市後產生，下一個交易日開市執行。以下只係模型排名，<b>唔係投資建議</b>。</p>
   <div class="meta">
-    <span class="pill">資料截至：2026-11-27</span>
-    <span class="pill">本週有效期：2026-11-30 至 2026-12-06</span>
+    <span class="pill">資料截至：2026-12-04</span>
+    <span class="pill">本週有效期：2026-12-07 至 2026-12-13</span>
     <span class="pill">每週再平衡 · 7 日有效</span>
     <span class="pill">40 個價量及行業特徵</span>
-    <span class="pill">產生時間：2026-12-04 13:21 UTC</span>
+    <span class="pill">產生時間：2026-12-05 04:18 UTC</span>
   </div>
   <div id="validity-status" class="status">檢查本週有效期…</div>
   <p class="section-sub" style="margin-top:10px">網站每週更新一次；你喺呢 7 日內任何一日到訪，都會見到同一組「本週排名」。模型唔係每日換股。</p>
@@ -161,11 +161,11 @@
   <div class="grid">
     <div class="card hero">
       <div class="kicker">模型本周首選</div>
-      <div class="ticker">MNST</div>
-      <div class="company">Monster Beverage Corporation · Consumer Staples</div>
+      <div class="ticker">CHTR</div>
+      <div class="company">Charter Communications · Communication Services</div>
       <div class="badges">
         <span class="badge hot">排名 #1</span>
-        <span class="badge">收市價 US$42.59</span>
+        <span class="badge">收市價 US$150.29</span>
         <span class="badge">風險調整分數百分位 100.0</span>
       </div>
       <div class="scoreline"><b>100.0</b><span>按 μ/σ²（預測回報 ÷ 預測方差）的橫截面百分位（100 = 最高）</span></div>
@@ -192,43 +192,43 @@
         <tbody>
           <tr class="top">
           <td class="rank">1</td>
-          <td class="ticker">MNST</td>
-          <td class="name">Monster Beverage Corporation</td>
-          <td class="sector">Consumer Staples</td>
+          <td class="ticker">CHTR</td>
+          <td class="name">Charter Communications</td>
+          <td class="sector">Communication Services</td>
           <td class="score"><span class="bar" style="--w:100.0%"></span>100.0<small>百分位</small></td>
-          <td class="price">US$42.59</td>
+          <td class="price">US$150.29</td>
         </tr>
 <tr class="">
           <td class="rank">2</td>
-          <td class="ticker">NSC</td>
-          <td class="name">Norfolk Southern</td>
-          <td class="sector">Industrials</td>
+          <td class="ticker">ECHO</td>
+          <td class="name">EchoStar</td>
+          <td class="sector">Communication Services</td>
           <td class="score"><span class="bar" style="--w:99.8%"></span>99.8<small>百分位</small></td>
-          <td class="price">US$327.40</td>
+          <td class="price">US$90.59</td>
         </tr>
 <tr class="">
           <td class="rank">3</td>
-          <td class="ticker">JCI</td>
-          <td class="name">Johnson Controls</td>
-          <td class="sector">Industrials</td>
+          <td class="ticker">EQT</td>
+          <td class="name">EQT Corporation</td>
+          <td class="sector">Energy</td>
           <td class="score"><span class="bar" style="--w:99.6%"></span>99.6<small>百分位</small></td>
-          <td class="price">US$137.16</td>
+          <td class="price">US$50.19</td>
         </tr>
 <tr class="">
           <td class="rank">4</td>
-          <td class="ticker">FLEX</td>
-          <td class="name">Flex Ltd.</td>
-          <td class="sector">Information Technology</td>
+          <td class="ticker">EXE</td>
+          <td class="name">Expand Energy</td>
+          <td class="sector">Energy</td>
           <td class="score"><span class="bar" style="--w:99.4%"></span>99.4<small>百分位</small></td>
-          <td class="price">US$69.77</td>
+          <td class="price">US$84.70</td>
         </tr>
 <tr class="">
           <td class="rank">5</td>
-          <td class="ticker">SJM</td>
-          <td class="name">J.M. Smucker Company (The)</td>
-          <td class="sector">Consumer Staples</td>
+          <td class="ticker">TTWO</td>
+          <td class="name">Take-Two Interactive Software, Inc. Common Stock</td>
+          <td class="sector">Communication Services</td>
           <td class="score"><span class="bar" style="--w:99.2%"></span>99.2<small>百分位</small></td>
-          <td class="price">US$126.86</td>
+          <td class="price">US$232.38</td>
         </tr>
         </tbody>
       </table>
@@ -251,13 +251,13 @@
 
   <footer>
     資料來源：Yahoo Finance 價格（經 yfinance）、iShares IWV 現時成分、fja05680 標普 500 歷史成分、Nasdaq-100 現時成分（Nasdaq API）。模型：池化自適應 Kalman Filter（隨機遊走係數、創新基礎 q/r 調節）。
-    產生時間：2026-12-04 13:21 UTC。本頁為靜態研究示範，不提供即時報價，亦不執行交易。
+    產生時間：2026-12-05 04:18 UTC。本頁為靜態研究示範，不提供即時報價，亦不執行交易。
   </footer>
 </div>
 <script>
 (function () {
-  var from = new Date('2026-11-30T00:00:00+08:00');
-  var until = new Date('2026-12-06T23:59:59+08:00');
+  var from = new Date('2026-12-07T00:00:00+08:00');
+  var until = new Date('2026-12-13T23:59:59+08:00');
   var now = new Date();
   var el = document.getElementById('validity-status');
   if (!el) return;
@@ -278,7 +278,7 @@
   if (share) {
     share.addEventListener('click', async function () {
       var data = { title: document.title,
-                   text: '本週 Kalman 模型首選：MNST',
+                   text: '本週 Kalman 模型首選：CHTR',
                    url: location.href };
       try {
         if (navigator.share) { await navigator.share(data); }

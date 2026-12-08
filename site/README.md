@@ -1,10 +1,13 @@
 # 每週選股示範網站（靜態）
 
-`index.html` 由 `python -m analysis.generate_picks` 生成，內容包括：
+`index.html` 由 `python -m analysis.generate_union_picks` 生成，內容包括：
 - 自適應 Kalman Filter 的最新每週排名（頭 5 名）
 - 模型運作簡介
 - 探索性回測參考
 - 風險聲明（非投資建議）
+
+`picks.json` 是同一組排名的機器可讀版本，供 `execution/` 的 Futu
+模擬交易橋接讀取（`python -m execution.picks --picks-url <site-url>`）。
 
 ## 本機預覽
 直接開啟 `site/index.html`，或：
@@ -14,12 +17,19 @@ cd site && python3 -m http.server 8000
 ```
 
 ## 更新數據
-每週最後一個交易日收市後（或你方便的時間）重新生成：
+
+正式網站由 GitHub Actions 自動更新，無需手動部署：
+`.github/workflows/weekly-refresh.yml` 會在每週五美股收市後
+（23:00 UTC）重建數據、特徵與排名，部署到 GitHub Pages，並把新的
+`site/index.html` / `site/picks.json` 快照 commit 回 `master`。
+週六及週一另有重試排程，避免單次失敗或數據源限流令網站停留在舊一週。
+
+如要在本機手動重新生成（使用本機 `data/` 的最新快照）：
 ```bash
 cd /home/jintaoxie02/Project_Nov/stock_us
-.venv/bin/python -m analysis.generate_picks
+.venv/bin/python -m analysis.generate_union_picks
 ```
-然後重新部署 `site/` 資料夾。
+然後重新部署 `site/` 資料夾（或 commit 後等待下一次 CI）。
 
 ## 免費部署選項（靜態網站，無需後端）
 
@@ -50,9 +60,11 @@ git subtree push --prefix site origin gh-pages
 ```
 然後在 repo Settings → Pages 選擇 `gh-pages` 分支。
 
-## 如果想自動每週更新
-- 最簡單：在自己電腦用 cron 每週跑 `generate_picks`，再手動重新部署。
-- 全自動：將 repo 放上 GitHub，用 GitHub Actions 每週執行 generator 並部署到 Pages/Cloudflare（需要把數據與模型放入 repo 或 CI 可取得的儲存）。
+## 自動更新
+- 現時正式網站：GitHub Actions（見上），每週自動重建並部署。
+- 如要改排程或加部署目標，編輯 `.github/workflows/weekly-refresh.yml`。
+- 其他平台（Netlify / Cloudflare Pages / Vercel）仍可手動上傳 `site/`，
+  但它們不會自動跟隨本 repo 的每週更新。
 
 ## 重要提醒
 - 呢個網站係**研究示範**，唔係投資建議，也不是持牌投資顧問服務。請保持私人/不公開，或先諮詢法律及合規意見；在香港公開發布選股內容可能涉及《證券及期貨條例》第 4 類受規管活動。
