@@ -1,6 +1,6 @@
 # Pre-registration: overnight versus intraday daily Kalman signal
 
-**Frozen at commit:** (stamped by prereg.sh freeze)
+**Frozen at commit:** 3fa39d100780727f351eea4394f21657791a64cb
 **Question doc:** `docs/science-superpowers/questions/2026-12-08-overnight-intraday-split.md`
 **Analysis plan:** `docs/science-superpowers/plans/2026-12-08-overnight-intraday-split.md`
 
