@@ -1,6 +1,6 @@
 # Pre-registration: stocks + multi-asset ETFs in the weekly top-1
 
-**Frozen at commit:** (stamped by prereg.sh freeze)
+**Frozen at commit:** f4035b4324ed2b5d375bdf1b87674dda40f65dc1
 **Question doc:** `docs/science-superpowers/questions/2026-12-08-etf-universe.md`
 **Analysis plan:** `docs/science-superpowers/plans/2026-12-08-etf-universe.md`
 
