@@ -105,3 +105,128 @@ switch.
   for small groups.
 - GICS label look-ahead and survivorship bias in sector studies.
 - Comparability of t-stat-like scores (μ/σ²) across separately estimated models.
+
+## Prior-work survey (2026-12-08)
+
+**Established methods.**
+
+- Pooled vs partial pooling vs no pooling: partial pooling (group slopes shrunk
+  toward a common fit) is the robust default when groups are small or
+  heterogeneous; fully separate group models are the highest-variance extreme
+  and overfit (Gelman & Hill 2007; Efron & Morris 1975; Pesaran & Smith 1995;
+  Pesaran, Shin & Smith 1999; Pesaran, Pick & Timmermann 2026; Bates et al.
+  2015; Matuschek et al. 2017).
+- With 15–28 names per sector-week and 30 features, a weekly Kalman update can
+  inform at most 15–28 state directions; the rest are prior-driven. A fully
+  separate arm is a regularized, prior-anchored stress test, not a co-equal
+  identified model. Partial pooling in a Kalman/DLM is the natural
+  implementation (West & Harrison 1997; Evgeniou et al. 2023).
+- Cross-model scores: raw μ/σ² is not comparable across separately estimated
+  models because the denominator is model-specific. A common scale
+  (pooled/hierarchical σ²) or calibrated/within-group scores are required; a
+  t-statistic is scale-free but not sufficient (Bring 1994; Gneiting et al.
+  2007; Fama & MacBeth 1973; Petersen 2009; Ibragimov & Müller 2010; Harvey et
+  al. 2016). Within-sector percentile is the minimum fix but removes the sector
+  component that the long-only evidence says is valuable.
+- Sector labels: GICS is revised (Real Estate 2016, Communication Services
+  2018, 2023 revisions); a Nov-2026 snapshot is not point-in-time. Report
+  coverage by year and use stable-cohort/reclassified-name exclusions; NDX
+  current membership is severe look-ahead.
+
+**Sector heterogeneity.**
+
+- Industry momentum is real (0.43%/month, 1963–1995; Moskowitz & Grinblatt
+  1999), but stock-specific/residual momentum is stronger and industry effects
+  do not explain momentum (Grundy & Martin 2001); momentum has a strong common
+  component (Asness et al. 2013), arguing for shrinkage toward pooled slopes.
+- The low-beta effect is mostly within-industry: BAB 0.72%/month vs
+  industry-neutral 0.47% (Sharpe 1.1 vs 1.1); pure industry bet 0.63%/month
+  (Asness, Frazzini & Pedersen 2014).
+- Slopes vary with industry-relative position (Chou et al. 2012).
+- Long-only vs long-short split: retaining the sector component improved about
+  78% of long-only trials versus 20% of long-short trials; sector neutralization
+  hurts the average long-only factor (Ehsani, Harvey & Li 2023; long-only
+  Sharpe 0.694 sector-inclusive vs 0.659 neutral). This favors keeping sector
+  information in a long-only top-k book.
+- Full separation overfits out of sample: Witter (2025, student journal;
+  cautious) reports global neural-net OOS R² 3.37% vs sector models −6.06%, and
+  long-short 2.71%/month (Sharpe 2.07) vs sector 0.99%/month (Sharpe 1.14).
+  Group-varying sparse models improve OOS over pooled (Evgeniou et al. 2023),
+  with data-driven clusters rather than industries as the best groups.
+- Predictor fragility: of 94 characteristics, 12 were independently informative
+  in 1980–2014 and 2 after 2003 (Green, Hand & Zhang 2017); a multiple-testing
+  hurdle of t > 3.0 is recommended (Harvey, Liu & Zhu 2016).
+
+**Prior effect sizes and power.**
+
+- In-house MDE is about 60 pp/yr at 80% power (daily-vs-weekly study); a
+  few-pp sector gain is not detectable with ~620 weeks. This is a binding
+  constraint on the decision.
+- Pooling vs separate: pooling cut average MSFE by about 8% in a panel forecast
+  study (Pesaran et al. 2026); James–Stein shrinkage cut MSE by more than half
+  in classic applications (Efron & Morris 1975); industry-specific models help
+  single-segment firms but not universally (Schröder & Yim 2018).
+- Regularized pooled panels achieve OOS R² ~0.3–0.4%/month (Gu, Kelly & Xiu
+  2020), a scale context for predictable signal.
+
+**Relation to prior work.** No in-repo sector-specific or hierarchical Kalman
+study exists; the live model uses additive sector dummies only. This study
+extends the in-house model to sector-varying slopes in a long-only weekly top-k
+setting. The direct pooled-vs-sector literature is split: the long-only
+evidence favors retaining sector information, while the small-group evidence
+favors partial pooling over full separation.
+
+**Implications for the approved design (to resolve before analysis).**
+
+1. The approved fully separate arm is underdetermined with 15–28 names/week and
+   should be labeled a stress test; the defensible primary is a
+   hierarchical/partial-pooling model (sector random slopes shrunk toward
+   pooled) scored on a common scale.
+2. Raw global μ/σ² across separate models is not comparable; use
+   pooled/hierarchical σ² or calibrated scores. Within-sector percentile is the
+   minimum fix but removes the sector component that long-only evidence says is
+   valuable.
+3. GICS/NDX look-ahead is P1: apply change dates, stable-cohort/reclassified
+   exclusions, coverage reporting; treat NDX results as an upper bound.
+4. Power is a binding constraint (~60 pp/yr MDE). The study cannot detect a
+   modest improvement; report CIs and consider extending the record window for
+   power, with the look-ahead caveats.
+
+**Key citations.** Gelman & Hill (2007), *Data Analysis Using Regression and
+Multilevel/Hierarchical Models*, CUP. Efron & Morris (1975), *JASA*
+70(350):311–319, doi:10.1080/01621459.1975.10479864. Pesaran & Smith (1995),
+*J Econometrics* 68(1):79–113. Pesaran, Shin & Smith (1999), *JASA*
+94(446):621–634. Pesaran, Pick & Timmermann (2026), *Quantitative Economics*,
+doi:10.3982/QE2589; arXiv:2404.11198. Bates et al. (2015), arXiv:1506.04967.
+Matuschek et al. (2017), *J Mem Lang* 94:305–315,
+doi:10.1016/j.jml.2017.01.001. van Smeden et al. (2019), *Stat Methods Med
+Res* 28(8):2455–2474, doi:10.1177/0962280218784726. Riley et al. (2019),
+*Statistics in Medicine* 38(7):1262–1275, doi:10.1002/sim.7993. Peduzzi et al.
+(1996), *J Clin Epidemiol* 49(12):1373–1379,
+doi:10.1016/S0895-4356(96)00236-3. Schröder & Yim (2018), *Contemporary
+Accounting Research* 35(4):2106–2130, doi:10.1111/1911-3846.12361. Gu, Kelly &
+Xiu (2020), *RFS* 33(5):2223–2273, doi:10.1093/rfs/hhaa009. West & Harrison
+(1997), *Bayesian Forecasting and Dynamic Models*, Springer,
+doi:10.1007/b98971. Moskowitz & Grinblatt (1999), *JF* 54(4):1249–1290,
+doi:10.1111/0022-1082.00146. Grundy & Martin (2001), *RFS* 14(1):29–78,
+doi:10.1093/rfs/14.1.29. Asness, Moskowitz & Pedersen (2013), *JF*
+68(3):929–985, doi:10.1111/jofi.12021. Asness, Frazzini & Pedersen (2014),
+*FAJ* 70(4):24–41, doi:10.2469/faj.v70.n4.1. Ehsani, Harvey & Li (2023), *FAJ*
+79(3):95–117, doi:10.1080/0015198X.2023.2196931. Chou, Ho & Ko (2012), *JBF*
+36(2):355–370, doi:10.1016/j.jbankfin.2011.07.016. Bauer et al. (2009), LIFE
+Working Paper 03-008, SSRN 676686 (working paper). Witter (2025), *Junior
+Management Science* 10(3):561–581, doi:10.5282/jums/v10i3pp561-581 (student
+journal). Evgeniou, Guecioueur & Prieto (2023), *JFQA* 58(8):3384–3419,
+doi:10.1017/S0022109022001028. Green, Hand & Zhang (2017), *RFS*
+30(12):4389–4436, doi:10.1093/rfs/hhx019. Harvey, Liu & Zhu (2016), *RFS*
+29(1):5–68, doi:10.1093/rfs/hhv059. Fama & French (1997), *JFE* 43(2):153–193,
+doi:10.1016/S0304-405X(96)00896-3. Bring (1994), *The American Statistician*
+48(3):209–213, JSTOR 2684719. Gneiting, Balabdaoui & Raftery (2007), *JRSS-B*
+69(2):243–268, doi:10.1111/j.1467-9868.2007.00587.x. Fama & MacBeth (1973),
+*JPE* 81(3):607–636, doi:10.1086/260061. Petersen (2009), *RFS* 22(1):435–480,
+doi:10.1093/rfs/hhn053. Ibragimov & Müller (2010), *JBES* 28(4):453–468,
+doi:10.1198/jbes.2009.08046. Aiolfi & Timmermann (2006), *J Econometrics*
+135(1):31–53 (DOI unverified). GICS change dates and point-in-time availability:
+S&P Dow Jones Indices / MSCI GICS revision notices and GICS History product
+documentation (vendor documents; specific URL not retained).
+
