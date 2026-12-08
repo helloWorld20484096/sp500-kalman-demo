@@ -65,12 +65,24 @@ overconfident on the real cross-section.
 
 ## Baselines and sensitivities
 
-The primary failure is decisive. The GPB2 (numerically equivalent to the IMM
-within 2e-4 nats), GPB1, 2-state IMM, and pooled benchmark are exploratory;
-the baseline run is reported in `metrics.json` when complete. The exact
-cross-sectional Hamilton baseline was not run: `statsmodels.MarkovRegression`
-is a univariate time-series filter, not a cross-sectional regime regression;
-a custom Hamilton filter is future work.
+All switching variants lose to the fixed weekly benchmark; none passes the
+bar. The GPB2 is numerically equivalent to the IMM by the exactness check,
+and the GPB1 and 2-state variants are no better.
+
+| Variant | Full CAGR | Full Sharpe | Holdout CAGR | Holdout Sharpe | Mean max regime prob |
+|---|---:|---:|---:|---:|---:|
+| IMM 3-state (primary) | 19.8% | 0.608 | 43.0% | 0.924 | 0.984 |
+| GPB2 3-state | 20.9% | 0.627 | 65.2% | 1.183 | 0.985 |
+| GPB1 3-state | 30.6% | 0.785 | 47.5% | 0.979 | 0.985 |
+| IMM 2-state | 24.8% | 0.697 | 102.4% | 1.513 | 0.997 |
+| Fixed weekly | 43.1% | 1.032 | 308.3% | 3.049 | — |
+
+The regime posterior is near-degenerate in every variant (max probability
+0.984–0.997), confirming the collapse is structural to the fixed-spread
+design, not an IMM artifact. The exact cross-sectional Hamilton baseline was
+not run: `statsmodels.MarkovRegression` is a univariate time-series filter,
+not a cross-sectional regime regression; a custom Hamilton filter is future
+work.
 
 ## Limitations
 
