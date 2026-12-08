@@ -96,7 +96,7 @@ jobs:
         run: |
           set -euo pipefail
           page_key() {
-            python -c 'import re,sys; t=open(sys.argv[1],encoding="utf-8").read(); one=lambda p: (re.search(p,t).group(1) if re.search(p,t) else ""); print(one(r"本週鎖定[：:]\s*(\d{4}-\d{2}-\d{2})")+"|"+one(r"資料截至[：:]\s*(\d{4}-\d{2}-\d{2})"))' "$1"
+            python -c 'import re,sys; t=open(sys.argv[1],encoding="utf-8").read(); m=re.search(r"資料截至[：:]\s*(\d{4}-\d{2}-\d{2})", t); print(m.group(1) if m else "")' "$1"
           }
           new_key=$(page_key site/index.html)
           if git show HEAD:site/index.html > /tmp/old_index.html 2>/dev/null; then
@@ -104,19 +104,17 @@ jobs:
           else
             old_key=""
           fi
-          new_locked=${new_key%%|*}
-          new_data=${new_key#*|}
-          if [ -z "$new_locked" ] || [ -z "$new_data" ]; then
-            echo "could not read locked/data dates from site/index.html" >&2
+          if [ -z "$new_key" ]; then
+            echo "could not read the data date from site/index.html" >&2
             exit 1
           fi
           if [ "$new_key" = "$old_key" ]; then
-            echo "site unchanged (data $new_data, locked $new_locked)"
+            echo "site unchanged (data $new_key)"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add site/index.html
           if [ -f site/picks.json ]; then git add site/picks.json; fi
-          git commit -m "chore(site): refresh snapshot (data $new_data, locked $new_locked) [skip ci]"
+          git commit -m "chore(site): refresh daily snapshot ($new_key) [skip ci]"
           git push origin HEAD:master

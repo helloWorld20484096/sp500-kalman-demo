@@ -7,8 +7,8 @@
 - 風險聲明（非投資建議）
 
 `picks.json` 同時提供：
-- `picks`：已鎖定的本週交易組合（供 `execution/` 的 Futu 模擬交易橋接讀取）
-- `latest_ranking`：每日更新的最新排名（只供參考，不會改變已鎖定組合）
+- `picks`：每週鎖定的交易組合（供 `execution/` 的 Futu 模擬交易橋接讀取；網站不顯示）
+- `latest_ranking`：每日更新的最新排名（網站表格所示）
 
 ## 本機預覽
 直接開啟 `site/index.html`，或：
@@ -24,9 +24,9 @@ cd site && python3 -m http.server 8000
 重建數據、特徵與排名，部署到 GitHub Pages，並在有新收市數據時把
 `site/index.html` / `site/picks.json` 快照 commit 回 `master`。
 
-頁面的「最新排名」每日按最新收市數據重新評分，所以每日到訪可能見到
-不同排名；「本週交易組合（已鎖定）」於最後一個完整交易週收市後鎖定，
-週內不變。執行交易時以 `picks.json` 的 `picks`（鎖定組合）為準。
+頁面的「最新排名」每日按最新收市數據重新評分，所以每次到訪可能見到
+不同排名。執行交易時以 `picks.json` 的 `picks` 為準：那是於最後一個
+完整交易週收市後鎖定的組合，不會隨每日頁面排名改變。
 
 如要在本機手動重新生成（使用本機 `data/` 的最新快照）：
 ```bash

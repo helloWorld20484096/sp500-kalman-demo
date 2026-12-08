@@ -189,9 +189,6 @@ def render(
           <td class="score"><span class="bar" style="--w:{p['score_pct']}%"></span>{p['score_pct']:.1f}<small>百分位</small></td>
           <td class="price">{('US$%.2f' % p['close']) if p['close'] is not None else '—'}</td>
         </tr>""" for p in picks)
-    locked_rows = "\n".join(
-        f"""<span class="badge{' hot' if p['rank']==1 else ''}">#{p['rank']} {p['ticker']} · {p['name']}</span>"""
-        for p in locked_picks)
     top = picks[0] if picks else {"ticker": "—", "name": "—", "score_pct": 0, "close": None, "sector": "—"}
     perf_html = ""
     if perf:
@@ -211,13 +208,9 @@ def render(
     template = TEMPLATE.read_text()
     repl = {
         "__DATE__": as_of_str,
-        "__LOCKED_DATE__": locked_str,
         "__LOCKED_JSON__": locked_payload,
-        "__VALID_FROM__": valid_from.strftime("%Y-%m-%d"),
-        "__VALID_UNTIL__": valid_until.strftime("%Y-%m-%d"),
         "__GENERATED__": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "__ROWS__": rows,
-        "__LOCKED_ROWS__": locked_rows,
         "__TOP_TICKER__": top["ticker"],
         "__TOP_NAME__": top["name"],
         "__TOP_SCORE__": f"{top['score_pct']:.1f}",
