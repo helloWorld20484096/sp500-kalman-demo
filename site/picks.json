@@ -2,7 +2,8 @@
   "signal_date": "2026-12-04",
   "valid_from": "2026-12-07",
   "valid_until": "2026-12-13",
-  "generated_at": "2026-12-05T04:18:00+00:00",
+  "data_as_of": "2026-12-04",
+  "generated_at": "2026-12-08T07:24:01.478812+00:00",
   "picks": [
     {
       "rank": 1,
@@ -44,5 +45,48 @@
       "score_pct": 99.2,
       "close": 232.38
     }
-  ]
+  ],
+  "latest_ranking": [
+    {
+      "rank": 1,
+      "ticker": "CHTR",
+      "name": "Charter Communications",
+      "sector": "Communication Services",
+      "score_pct": 100.0,
+      "close": 150.29
+    },
+    {
+      "rank": 2,
+      "ticker": "ECHO",
+      "name": "EchoStar",
+      "sector": "Communication Services",
+      "score_pct": 99.8,
+      "close": 90.59
+    },
+    {
+      "rank": 3,
+      "ticker": "EQT",
+      "name": "EQT Corporation",
+      "sector": "Energy",
+      "score_pct": 99.6,
+      "close": 50.19
+    },
+    {
+      "rank": 4,
+      "ticker": "EXE",
+      "name": "Expand Energy",
+      "sector": "Energy",
+      "score_pct": 99.4,
+      "close": 84.7
+    },
+    {
+      "rank": 5,
+      "ticker": "TTWO",
+      "name": "Take-Two Interactive Software, Inc. Common Stock",
+      "sector": "Communication Services",
+      "score_pct": 99.2,
+      "close": 232.38
+    }
+  ],
+  "latest_ranking_as_of": "2026-12-04"
 }

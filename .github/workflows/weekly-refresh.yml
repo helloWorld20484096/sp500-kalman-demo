@@ -4,15 +4,10 @@ name: weekly-refresh
 
 on:
   schedule:
-    # Friday 23:00 UTC (Saturday 07:00 HKT), after the US close.
-    - cron: "0 23 * * 5"
-    # Fallbacks in case the Friday run is delayed, skipped, or a data
-    # provider rate-limits the fetch. The signal is unchanged after the
-    # Friday close, so these only republish the same week's picks.
-    # Both finish before Monday 00:00 HKT (Sunday 16:00 UTC), when the
-    # site's new validity window starts.
-    - cron: "0 12 * * 6"   # Saturday 12:00 UTC (20:00 HKT)
-    - cron: "0 12 * * 0"   # Sunday 12:00 UTC (20:00 HKT)
+    # Daily after the US close (23:00 UTC = 07:00 HKT). The Friday run
+    # produces the new weekly signal; mid-week runs refresh prices and page
+    # metadata while keeping the same completed-week signal.
+    - cron: "0 23 * * *"
   workflow_dispatch: {}
 
 permissions:
@@ -94,28 +89,34 @@ jobs:
       - name: Commit refreshed site snapshot
         # Keeps the tracked site/ copy current so a local checkout or a
         # deploy that builds from the repo does not show an expired page.
-        # One commit per new signal week; retries republish without noise.
+        # Commits when the weekly signal or the latest market date changes.
         # Never push from a manually dispatched non-default ref.
         if: github.ref == 'refs/heads/master'
         shell: bash
         run: |
           set -euo pipefail
-          signal_from_stdin() {
-            python -c 'import re,sys; m=re.search(r"資料截至[：:]\s*(\d{4}-\d{2}-\d{2})", sys.stdin.read()); print(m.group(1) if m else "")'
+          page_key() {
+            python -c 'import re,sys; t=open(sys.argv[1],encoding="utf-8").read(); one=lambda p: (re.search(p,t).group(1) if re.search(p,t) else ""); print(one(r"本週鎖定[：:]\s*(\d{4}-\d{2}-\d{2})")+"|"+one(r"資料截至[：:]\s*(\d{4}-\d{2}-\d{2})"))' "$1"
           }
-          new_signal=$(signal_from_stdin < site/index.html)
-          old_signal=$(git show HEAD:site/index.html 2>/dev/null | signal_from_stdin || true)
-          if [ -z "$new_signal" ]; then
-            echo "could not read the signal date from site/index.html" >&2
+          new_key=$(page_key site/index.html)
+          if git show HEAD:site/index.html > /tmp/old_index.html 2>/dev/null; then
+            old_key=$(page_key /tmp/old_index.html)
+          else
+            old_key=""
+          fi
+          new_locked=${new_key%%|*}
+          new_data=${new_key#*|}
+          if [ -z "$new_locked" ] || [ -z "$new_data" ]; then
+            echo "could not read locked/data dates from site/index.html" >&2
             exit 1
           fi
-          if [ "$new_signal" = "$old_signal" ]; then
-            echo "signal unchanged ($new_signal); snapshot already current"
+          if [ "$new_key" = "$old_key" ]; then
+            echo "site unchanged (data $new_data, locked $new_locked)"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add site/index.html
           if [ -f site/picks.json ]; then git add site/picks.json; fi
-          git commit -m "chore(site): refresh weekly picks snapshot ($new_signal) [skip ci]"
+          git commit -m "chore(site): refresh snapshot (data $new_data, locked $new_locked) [skip ci]"
           git push origin HEAD:master

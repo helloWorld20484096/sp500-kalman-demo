@@ -139,20 +139,22 @@
 </head>
 <body>
 <div class="wrap">
-  <span class="eyebrow"><span class="dot"></span>研究示範 · 每週更新 · 非投資建議</span>
+  <span class="eyebrow"><span class="dot"></span>研究示範 · 每日更新 · 每週換股 · 非投資建議</span>
   <h1>今個星期，<span class="accent">Kalman 模型</span>揀邊幾隻美股？</h1>
   <p class="sub">用自適應 Kalman Filter（池化動態線性回歸）為標普 500 及納指 100（非重疊部分）股票每週排名。訊號喺每週最後一個交易日收市後產生，下一個交易日開市執行。以下只係模型排名，<b>唔係投資建議</b>。</p>
   <div class="meta">
     <span class="pill">資料截至：2026-12-04</span>
+    <span class="pill">本週鎖定：2026-12-04</span>
     <span class="pill">本週有效期：2026-12-07 至 2026-12-13</span>
     <span class="pill">每週再平衡 · 7 日有效</span>
     <span class="pill">40 個價量及行業特徵</span>
-    <span class="pill">產生時間：2026-12-05 04:18 UTC</span>
+    <span class="pill">產生時間：2026-12-08 07:24 UTC</span>
   </div>
-  <div id="validity-status" class="status">檢查本週有效期…</div>
-  <p class="section-sub" style="margin-top:10px">網站每週更新一次；你喺呢 7 日內任何一日到訪，都會見到同一組「本週排名」。模型唔係每日換股。</p>
+  <div id="validity-status" class="status">檢查本週交易組合…</div>
+  <p class="section-sub" style="margin-top:10px">每日排名在美股收市後按最新數據重新評分，所以每日到訪可能見到不同排名；實際交易每週一次，於最後一個交易日收市後鎖定組合，週內不換股。</p>
   <nav class="jump" aria-label="頁內導覽">
-    <a href="#picks">本週排名</a>
+    <a href="#picks">最新排名</a>
+    <a href="#locked">本週鎖定</a>
     <a href="#method">模型</a>
     <a href="#perf">回測</a>
     <a href="#risk">風險聲明</a>
@@ -160,17 +162,17 @@
 
   <div class="grid">
     <div class="card hero">
-      <div class="kicker">模型本周首選</div>
+      <div class="kicker">模型最新首選</div>
       <div class="ticker">CHTR</div>
       <div class="company">Charter Communications · Communication Services</div>
       <div class="badges">
         <span class="badge hot">排名 #1</span>
-        <span class="badge">收市價 US$150.29</span>
+        <span class="badge">最新收市價 US$150.29</span>
         <span class="badge">風險調整分數百分位 100.0</span>
       </div>
       <div class="scoreline"><b>100.0</b><span>按 μ/σ²（預測回報 ÷ 預測方差）的橫截面百分位（100 = 最高）</span></div>
       <div class="track"><div class="fill"></div></div>
-      <button class="btn" id="share" type="button" aria-label="分享本週名單" style="margin-top:16px">分享本週名單</button>
+      <button class="btn" id="share" type="button" aria-label="分享最新名單" style="margin-top:16px">分享最新名單</button>
     </div>
     <details class="card method" id="method" open>
       <summary>模型如何運作</summary>
@@ -183,12 +185,12 @@
     </details>
   </div>
 
-  <h2 class="section-title" id="picks">本週排名頭五位</h2>
-  <p class="section-sub">按 μ/σ² 分數由高至低排列；百分位越接近 100，代表風險調整後相對越強。</p>
+  <h2 class="section-title" id="picks">最新排名頭五位</h2>
+  <p class="section-sub">按 μ/σ² 分數由高至低排列；百分位越接近 100，代表風險調整後相對越強。此表每日以最新收市數據重新評分，只供參考。</p>
   <div class="card" style="padding:10px 18px">
     <div class="table-wrap">
       <table class="picks-table">
-        <thead><tr><th>#</th><th>代號</th><th>公司</th><th>行業</th><th>μ/σ² 分數</th><th style="text-align:right">收市價</th></tr></thead>
+        <thead><tr><th>#</th><th>代號</th><th>公司</th><th>行業</th><th>μ/σ² 分數</th><th style="text-align:right">最新收市價</th></tr></thead>
         <tbody>
           <tr class="top">
           <td class="rank">1</td>
@@ -235,6 +237,16 @@
     </div>
   </div>
 
+  <h2 class="section-title" id="locked">本週交易組合（已鎖定）</h2>
+  <p class="section-sub">於 2026-12-04 收市後鎖定；本週交易日沿用此組合，下週最後一個交易日收市後才更新。上方每日排名只供參考，不會改變已鎖定組合。</p>
+  <div class="card" style="padding:14px 18px">
+    <div class="badges"><span class="badge hot">#1 CHTR · Charter Communications</span>
+<span class="badge">#2 ECHO · EchoStar</span>
+<span class="badge">#3 EQT · EQT Corporation</span>
+<span class="badge">#4 EXE · Expand Energy</span>
+<span class="badge">#5 TTWO · Take-Two Interactive Software, Inc. Common Stock</span></div>
+  </div>
+
   <h2 class="section-title" id="perf">探索性回測參考</h2>
   <p class="section-sub">HK$100 萬、5bp 價差 + 監管費、每週換股、開市對開市；<b>只係探索性結果，未經預先註冊驗證</b>。</p>
   <div class="card">
@@ -249,9 +261,10 @@
     <p>如果你打算公開發布選股內容，請先諮詢法律及合規意見（香港證券及期貨條例下的第 4 類受規管活動）。</p>
   </div>
 
+  <script type="application/json" id="locked-picks">{"signal_date": "2026-12-04", "valid_from": "2026-12-07", "valid_until": "2026-12-13", "picks": [{"rank": 1, "ticker": "CHTR", "name": "Charter Communications", "sector": "Communication Services", "score_pct": 100.0, "close": 150.29}, {"rank": 2, "ticker": "ECHO", "name": "EchoStar", "sector": "Communication Services", "score_pct": 99.8, "close": 90.59}, {"rank": 3, "ticker": "EQT", "name": "EQT Corporation", "sector": "Energy", "score_pct": 99.6, "close": 50.19}, {"rank": 4, "ticker": "EXE", "name": "Expand Energy", "sector": "Energy", "score_pct": 99.4, "close": 84.7}, {"rank": 5, "ticker": "TTWO", "name": "Take-Two Interactive Software, Inc. Common Stock", "sector": "Communication Services", "score_pct": 99.2, "close": 232.38}]}</script>
   <footer>
     資料來源：Yahoo Finance 價格（經 yfinance）、iShares IWV 現時成分、fja05680 標普 500 歷史成分、Nasdaq-100 現時成分（Nasdaq API）。模型：池化自適應 Kalman Filter（隨機遊走係數、創新基礎 q/r 調節）。
-    產生時間：2026-12-05 04:18 UTC。本頁為靜態研究示範，不提供即時報價，亦不執行交易。
+    產生時間：2026-12-08 07:24 UTC。本頁為靜態研究示範，不提供即時報價，亦不執行交易。
   </footer>
 </div>
 <script>
@@ -264,21 +277,21 @@
   function fmt(d) { return d.toLocaleDateString('zh-HK', {year:'numeric', month:'long', day:'numeric'}); }
   if (now < from) {
     el.className = 'status';
-    el.textContent = '本週推介將於 ' + fmt(from) + ' 起生效，有效期至 ' + fmt(until);
+    el.textContent = '本週交易組合將於 ' + fmt(from) + ' 起生效，有效期至 ' + fmt(until);
   } else if (now <= until) {
     var days = Math.max(1, Math.ceil((until - now) / 86400000));
     el.className = 'status ok';
-    el.textContent = '本週推介適用中 · 尚餘 ' + days + ' 日（有效至 ' + fmt(until) + '）';
+    el.textContent = '本週交易組合適用中 · 尚餘 ' + days + ' 日（有效至 ' + fmt(until) + '）';
   } else {
     el.className = 'status expired';
-    el.textContent = '呢個推介已過期，請等待下一次每週更新';
+    el.textContent = '本週交易組合已過期，請等待下一次每週鎖定';
   }
 
   var share = document.getElementById('share');
   if (share) {
     share.addEventListener('click', async function () {
       var data = { title: document.title,
-                   text: '本週 Kalman 模型首選：CHTR',
+                   text: '最新 Kalman 模型首選：CHTR',
                    url: location.href };
       try {
         if (navigator.share) { await navigator.share(data); }
