@@ -1,6 +1,6 @@
 # Pre-registration: sector-varying Kalman models
 
-**Frozen at commit:** (stamped by prereg.sh freeze)
+**Frozen at commit:** 426c606ab71aadb03311d5afb6f409e4bc180d0f
 **Question doc:** `docs/science-superpowers/questions/2026-12-08-sector-kalman.md`
 **Analysis plan:** `docs/science-superpowers/plans/2026-12-08-sector-kalman.md`
 
