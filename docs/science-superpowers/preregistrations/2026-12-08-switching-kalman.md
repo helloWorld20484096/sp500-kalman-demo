@@ -1,6 +1,6 @@
 # Pre-registration: 3-state switching Kalman on the weekly top-1
 
-**Frozen at commit:** (stamped by prereg.sh freeze)
+**Frozen at commit:** 1a88217d7807601dbdb646c1e1273104635dfc61
 **Question doc:** `docs/science-superpowers/questions/2026-12-08-switching-kalman.md`
 **Analysis plan:** `docs/science-superpowers/plans/2026-12-08-switching-kalman.md`
 
