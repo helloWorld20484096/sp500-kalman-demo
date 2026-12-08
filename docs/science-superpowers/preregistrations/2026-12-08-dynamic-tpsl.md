@@ -1,6 +1,6 @@
 # Pre-registration: close-based stop-loss on the weekly Kalman top-1
 
-**Frozen at commit:** (stamped by prereg.sh freeze)
+**Frozen at commit:** d0944d27fe25a660dccaf5b6bb0ad4c3ff834163
 **Question doc:** `docs/science-superpowers/questions/2026-12-08-dynamic-tpsl-weekly.md`
 **Analysis plan:** `docs/science-superpowers/plans/2026-12-08-dynamic-tpsl-weekly.md`
 
