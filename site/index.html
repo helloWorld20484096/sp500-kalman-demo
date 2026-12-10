@@ -143,11 +143,11 @@
   <h1>今個星期，<span class="accent">Kalman 模型</span>揀邊幾隻美股？</h1>
   <p class="sub">用自適應 Kalman Filter（池化動態線性回歸）為標普 500 及納指 100（非重疊部分）股票每週排名。訊號喺每週最後一個交易日收市後產生，下一個交易日開市執行。以下只係模型排名，<b>唔係投資建議</b>。</p>
   <div class="meta">
-    <span class="pill">資料截至：2026-12-07</span>
+    <span class="pill">資料截至：2026-12-09</span>
     <span class="pill">每日更新 · 美股收市後刷新</span>
     <span class="pill">交易策略：每週再平衡</span>
     <span class="pill">40 個價量及行業特徵</span>
-    <span class="pill">產生時間：2026-12-08 08:04 UTC</span>
+    <span class="pill">產生時間：2026-12-10 11:19 UTC</span>
   </div>
   <p class="section-sub" style="margin-top:10px">排名每日在美股收市後按最新數據重新評分，所以每次到訪可能見到不同排名；模型交易策略為每週換股。</p>
   <nav class="jump" aria-label="頁內導覽">
@@ -160,11 +160,11 @@
   <div class="grid">
     <div class="card hero">
       <div class="kicker">模型最新首選</div>
-      <div class="ticker">LYB</div>
-      <div class="company">LyondellBasell · Materials</div>
+      <div class="ticker">EXPD</div>
+      <div class="company">Expeditors International · Industrials</div>
       <div class="badges">
         <span class="badge hot">排名 #1</span>
-        <span class="badge">最新收市價 US$53.38</span>
+        <span class="badge">最新收市價 US$203.90</span>
         <span class="badge">風險調整分數百分位 100.0</span>
       </div>
       <div class="scoreline"><b>100.0</b><span>按 μ/σ²（預測回報 ÷ 預測方差）的橫截面百分位（100 = 最高）</span></div>
@@ -191,43 +191,43 @@
         <tbody>
           <tr class="top">
           <td class="rank">1</td>
-          <td class="ticker">LYB</td>
-          <td class="name">LyondellBasell</td>
-          <td class="sector">Materials</td>
+          <td class="ticker">EXPD</td>
+          <td class="name">Expeditors International</td>
+          <td class="sector">Industrials</td>
           <td class="score"><span class="bar" style="--w:100.0%"></span>100.0<small>百分位</small></td>
-          <td class="price">US$53.38</td>
+          <td class="price">US$203.90</td>
         </tr>
 <tr class="">
           <td class="rank">2</td>
-          <td class="ticker">APA</td>
-          <td class="name">APA Corporation</td>
-          <td class="sector">Energy</td>
-          <td class="score"><span class="bar" style="--w:99.8%"></span>99.8<small>百分位</small></td>
-          <td class="price">US$44.37</td>
-        </tr>
-<tr class="">
-          <td class="rank">3</td>
-          <td class="ticker">CTAS</td>
-          <td class="name">Cintas Corporation Common Stock</td>
-          <td class="sector">Industrials</td>
-          <td class="score"><span class="bar" style="--w:99.6%"></span>99.6<small>百分位</small></td>
-          <td class="price">US$220.14</td>
-        </tr>
-<tr class="">
-          <td class="rank">4</td>
           <td class="ticker">COP</td>
           <td class="name">ConocoPhillips</td>
           <td class="sector">Energy</td>
+          <td class="score"><span class="bar" style="--w:99.8%"></span>99.8<small>百分位</small></td>
+          <td class="price">US$136.12</td>
+        </tr>
+<tr class="">
+          <td class="rank">3</td>
+          <td class="ticker">TMUS</td>
+          <td class="name">T-Mobile US, Inc. Common Stock</td>
+          <td class="sector">Communication Services</td>
+          <td class="score"><span class="bar" style="--w:99.6%"></span>99.6<small>百分位</small></td>
+          <td class="price">US$163.15</td>
+        </tr>
+<tr class="">
+          <td class="rank">4</td>
+          <td class="ticker">CF</td>
+          <td class="name">CF Industries</td>
+          <td class="sector">Materials</td>
           <td class="score"><span class="bar" style="--w:99.4%"></span>99.4<small>百分位</small></td>
-          <td class="price">US$136.01</td>
+          <td class="price">US$117.16</td>
         </tr>
 <tr class="">
           <td class="rank">5</td>
-          <td class="ticker">CMCSA</td>
-          <td class="name">Comcast Corporation Class A Common Stock</td>
-          <td class="sector">Communication Services</td>
+          <td class="ticker">APA</td>
+          <td class="name">APA Corporation</td>
+          <td class="sector">Energy</td>
           <td class="score"><span class="bar" style="--w:99.2%"></span>99.2<small>百分位</small></td>
-          <td class="price">US$25.16</td>
+          <td class="price">US$44.89</td>
         </tr>
         </tbody>
       </table>
@@ -248,10 +248,10 @@
     <p>如果你打算公開發布選股內容，請先諮詢法律及合規意見（香港證券及期貨條例下的第 4 類受規管活動）。</p>
   </div>
 
-  <script type="application/json" id="locked-picks">{"signal_date": "2026-12-04", "valid_from": "2026-12-07", "valid_until": "2026-12-13", "picks": [{"rank": 1, "ticker": "CMCSA", "name": "Comcast Corporation Class A Common Stock", "sector": "Communication Services", "score_pct": 100.0, "close": 25.16}, {"rank": 2, "ticker": "BR", "name": "Broadridge Financial Solutions", "sector": "Industrials", "score_pct": 99.8, "close": 186.75}, {"rank": 3, "ticker": "COP", "name": "ConocoPhillips", "sector": "Energy", "score_pct": 99.6, "close": 136.01}, {"rank": 4, "ticker": "NWSA", "name": "News Corp (Class A)", "sector": "Communication Services", "score_pct": 99.4, "close": 26.53}, {"rank": 5, "ticker": "OMC", "name": "Omnicom Group", "sector": "Communication Services", "score_pct": 99.2, "close": 94.44}]}</script>
+  <script type="application/json" id="locked-picks">{"signal_date": "2026-12-04", "valid_from": "2026-12-07", "valid_until": "2026-12-13", "picks": [{"rank": 1, "ticker": "CMCSA", "name": "Comcast Corporation Class A Common Stock", "sector": "Communication Services", "score_pct": 100.0, "close": 27.17}, {"rank": 2, "ticker": "BR", "name": "Broadridge Financial Solutions", "sector": "Industrials", "score_pct": 99.8, "close": 196.15}, {"rank": 3, "ticker": "COP", "name": "ConocoPhillips", "sector": "Energy", "score_pct": 99.6, "close": 136.12}, {"rank": 4, "ticker": "NWSA", "name": "News Corp (Class A)", "sector": "Communication Services", "score_pct": 99.4, "close": 26.94}, {"rank": 5, "ticker": "OMC", "name": "Omnicom Group", "sector": "Communication Services", "score_pct": 99.2, "close": 94.74}]}</script>
   <footer>
     資料來源：Yahoo Finance 價格（經 yfinance）、iShares IWV 現時成分、fja05680 標普 500 歷史成分、Nasdaq-100 現時成分（Nasdaq API）。模型：池化自適應 Kalman Filter（隨機遊走係數、創新基礎 q/r 調節）。
-    產生時間：2026-12-08 08:04 UTC。本頁為靜態研究示範，不提供即時報價，亦不執行交易。
+    產生時間：2026-12-10 11:19 UTC。本頁為靜態研究示範，不提供即時報價，亦不執行交易。
   </footer>
 </div>
 <script>
@@ -260,7 +260,7 @@
   if (share) {
     share.addEventListener('click', async function () {
       var data = { title: document.title,
-                   text: '最新 Kalman 模型首選：LYB',
+                   text: '最新 Kalman 模型首選：EXPD',
                    url: location.href };
       try {
         if (navigator.share) { await navigator.share(data); }

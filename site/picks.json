@@ -2,8 +2,8 @@
   "signal_date": "2026-12-04",
   "valid_from": "2026-12-07",
   "valid_until": "2026-12-13",
-  "data_as_of": "2026-12-07",
-  "generated_at": "2026-12-08T08:04:47.327846+00:00",
+  "data_as_of": "2026-12-09",
+  "generated_at": "2026-12-10T11:19:43.051141+00:00",
   "picks": [
     {
       "rank": 1,
@@ -11,7 +11,7 @@
       "name": "Comcast Corporation Class A Common Stock",
       "sector": "Communication Services",
       "score_pct": 100.0,
-      "close": 25.16
+      "close": 27.17
     },
     {
       "rank": 2,
@@ -19,7 +19,7 @@
       "name": "Broadridge Financial Solutions",
       "sector": "Industrials",
       "score_pct": 99.8,
-      "close": 186.75
+      "close": 196.15
     },
     {
       "rank": 3,
@@ -27,7 +27,7 @@
       "name": "ConocoPhillips",
       "sector": "Energy",
       "score_pct": 99.6,
-      "close": 136.01
+      "close": 136.12
     },
     {
       "rank": 4,
@@ -35,7 +35,7 @@
       "name": "News Corp (Class A)",
       "sector": "Communication Services",
       "score_pct": 99.4,
-      "close": 26.53
+      "close": 26.94
     },
     {
       "rank": 5,
@@ -43,50 +43,50 @@
       "name": "Omnicom Group",
       "sector": "Communication Services",
       "score_pct": 99.2,
-      "close": 94.44
+      "close": 94.74
     }
   ],
   "latest_ranking": [
     {
       "rank": 1,
-      "ticker": "LYB",
-      "name": "LyondellBasell",
-      "sector": "Materials",
+      "ticker": "EXPD",
+      "name": "Expeditors International",
+      "sector": "Industrials",
       "score_pct": 100.0,
-      "close": 53.38
+      "close": 203.9
     },
     {
       "rank": 2,
-      "ticker": "APA",
-      "name": "APA Corporation",
-      "sector": "Energy",
-      "score_pct": 99.8,
-      "close": 44.37
-    },
-    {
-      "rank": 3,
-      "ticker": "CTAS",
-      "name": "Cintas Corporation Common Stock",
-      "sector": "Industrials",
-      "score_pct": 99.6,
-      "close": 220.14
-    },
-    {
-      "rank": 4,
       "ticker": "COP",
       "name": "ConocoPhillips",
       "sector": "Energy",
+      "score_pct": 99.8,
+      "close": 136.12
+    },
+    {
+      "rank": 3,
+      "ticker": "TMUS",
+      "name": "T-Mobile US, Inc. Common Stock",
+      "sector": "Communication Services",
+      "score_pct": 99.6,
+      "close": 163.15
+    },
+    {
+      "rank": 4,
+      "ticker": "CF",
+      "name": "CF Industries",
+      "sector": "Materials",
       "score_pct": 99.4,
-      "close": 136.01
+      "close": 117.16
     },
     {
       "rank": 5,
-      "ticker": "CMCSA",
-      "name": "Comcast Corporation Class A Common Stock",
-      "sector": "Communication Services",
+      "ticker": "APA",
+      "name": "APA Corporation",
+      "sector": "Energy",
       "score_pct": 99.2,
-      "close": 25.16
+      "close": 44.89
     }
   ],
-  "latest_ranking_as_of": "2026-12-07"
+  "latest_ranking_as_of": "2026-12-09"
 }
