@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080e19">
+<title>ESP32-S3 · Stock Site Dashboard</title>
+<style>
+  :root{--bg:#080e19;--card:#101a2c;--card2:#0c1526;--line:#2a3a55;--ink:#eef3fb;
+    --muted:#aab9d1;--teal:#2dd4bf;--amber:#f5b942;--red:#f87171;--green:#4ade80}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",sans-serif;
+    background-image:linear-gradient(180deg,#0a1120 0%,#080e19 55%,#080e19 100%)}
+  .wrap{max-width:1180px;margin:0 auto;padding:24px 16px 48px}
+  header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+  h1{font-size:clamp(22px,3.4vw,32px);margin:0;letter-spacing:-.02em}
+  h1 em{color:var(--teal);font-style:normal}
+  .sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .actions{display:flex;flex-wrap:wrap;gap:8px}
+  .btn{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:9px 13px;border-radius:10px;
+    border:1px solid var(--line);background:var(--card2);color:var(--ink);text-decoration:none;
+    font-size:13px;font-weight:600;cursor:pointer}
+  .btn.teal{border-color:#1f4b48;background:#0c2322;color:#7ee7d8}
+  .btn:active{transform:translateY(1px)}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--amber);box-shadow:0 0 0 3px #f5b94222}
+  .dot.ok{background:var(--teal);box-shadow:0 0 0 3px #2dd4bf22}
+  .dot.bad{background:var(--red);box-shadow:0 0 0 3px #f8717122}
+  .pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:#0b1424;
+    border-radius:999px;padding:7px 12px;font-size:12px;color:var(--muted)}
+  .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+  .card{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);
+    border-radius:16px;padding:16px 18px;box-shadow:0 16px 40px #0005}
+  .u{grid-column:span 8}.a{grid-column:span 4}.d{grid-column:span 6}.s{grid-column:span 6}
+  .n{grid-column:span 7}.e{grid-column:span 5}
+  h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+  .big{font-size:26px;font-weight:800;letter-spacing:-.02em}
+  .kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}
+  .kv div{min-width:0}
+  .kv span{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+  .kv b{display:block;font-weight:600;font-size:13.5px;overflow-wrap:anywhere}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0 12px}
+  .badge{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:6px 10px;font-size:12px;
+    border:1px solid var(--line);background:#0b1424;color:var(--muted)}
+  .badge.ok{border-color:#1f4b48;background:#0c2322;color:#7ee7d8}
+  .badge.warn{border-color:#5a4420;background:#241a0b;color:var(--amber)}
+  .badge.bad{border-color:#5a2a2a;background:#1c0f12;color:#fca5a5}
+  .meter{height:8px;border-radius:999px;background:#0a1322;border:1px solid var(--line);overflow:hidden;margin:8px 0 12px}
+  .meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--teal),#7ee7d8);transition:width .4s}
+  .meter.q i{background:linear-gradient(90deg,var(--red),var(--amber),var(--teal))}
+  .small{color:var(--muted);font-size:12px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:7px 6px;border-bottom:1px solid #1d2a40}
+  th{color:var(--muted);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase}
+  td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .e ul{list-style:none;margin:0;padding:0}
+  .e li{display:grid;grid-template-columns:64px 1fr;gap:8px;padding:6px 0;border-bottom:1px solid #1d2a40;font-size:12px}
+  .e li span{color:var(--muted);font-variant-numeric:tabular-nums}
+  .links{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+  .links a{color:var(--teal);text-decoration:none;font-size:13px}
+  footer{margin-top:22px;color:#7f92b3;font-size:11.5px;line-height:1.7}
+  @media(max-width:900px){.u,.a,.d,.s,.n,.e{grid-column:span 12}}
+  @media(max-width:560px){.wrap{padding:18px 11px 36px}.kv{grid-template-columns:1fr}.card{padding:14px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>ESP32-S3 <em>network &amp; site</em></h1>
+      <div class="sub">Served locally from flash · no internet required · <span id="last">waiting for status…</span></div>
+    </div>
+    <div class="actions">
+      <a class="btn teal" href="/">Open stock site →</a>
+      <button class="btn" id="scanbtn" type="button">Scan Wi-Fi</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="card u">
+      <h2>Uplink · STA</h2>
+      <div class="row">
+        <span class="badge" id="state-badge"><span class="dot" id="state-dot"></span><span id="state">—</span></span>
+        <span class="badge" id="target">target —</span>
+        <span class="badge" id="sta-status">status —</span>
+      </div>
+      <div class="big" id="ssid">—</div>
+      <div class="small" id="ip">—</div>
+      <div class="meter q"><i id="rssi-bar"></i></div>
+      <div class="row">
+        <span class="badge" id="rssi">RSSI —</span>
+        <span class="badge" id="quality">quality —</span>
+        <span class="badge" id="channel">channel —</span>
+        <span class="badge" id="bssid">BSSID —</span>
+      </div>
+      <div class="kv">
+        <div><span>Gateway</span><b id="gateway">—</b></div>
+        <div><span>Subnet mask</span><b id="subnet">—</b></div>
+        <div><span>DNS</span><b id="dns">—</b></div>
+        <div><span>STA MAC</span><b id="sta-mac">—</b></div>
+        <div><span>Connected for</span><b id="connected-for">—</b></div>
+        <div><span>Attempts / connects / losses</span><b id="counters">—</b></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <span class="badge" id="eduroam-seen">eduroam —</span>
+        <span class="badge" id="hku-seen">HKU —</span>
+      </div>
+    </section>
+
+    <section class="card a">
+      <h2>Access point</h2>
+      <div class="big" id="ap-ssid">—</div>
+      <div class="small" id="ap-ip">—</div>
+      <div class="kv" style="margin-top:12px">
+        <div><span>Clients</span><b id="ap-clients">—</b></div>
+        <div><span>Channel</span><b id="ap-channel">—</b></div>
+        <div><span>AP MAC</span><b id="ap-mac">—</b></div>
+        <div><span>HTTP requests</span><b id="http-requests">—</b></div>
+      </div>
+      <div class="meter"><i id="ap-clients-bar"></i></div>
+      <div class="small" id="ap-note">Users join this AP and browse http://192.168.4.1/</div>
+    </section>
+
+    <section class="card d">
+      <h2>Device</h2>
+      <div class="kv">
+        <div><span>Chip</span><b id="chip">—</b></div>
+        <div><span>CPU</span><b id="cpu">—</b></div>
+        <div><span>Flash</span><b id="flash">—</b></div>
+        <div><span>PSRAM</span><b id="psram">—</b></div>
+        <div><span>Free heap / min</span><b id="heap">—</b></div>
+        <div><span>Max alloc heap</span><b id="max-alloc">—</b></div>
+        <div><span>Sketch / free</span><b id="sketch">—</b></div>
+        <div><span>Uptime</span><b id="uptime">—</b></div>
+        <div><span>Reset reason</span><b id="reset">—</b></div>
+        <div><span>Device MAC</span><b id="device-mac">—</b></div>
+      </div>
+    </section>
+
+    <section class="card s">
+      <h2>Site data</h2>
+      <div class="kv">
+        <div><span>Signal date</span><b id="signal-date">—</b></div>
+        <div><span>Data as of</span><b id="data-as-of">—</b></div>
+        <div><span>Locked top</span><b id="locked-top">—</b></div>
+        <div><span>Locked predicted μ</span><b id="locked-pred">—</b></div>
+        <div><span>Latest ranking top</span><b id="latest-top">—</b></div>
+        <div><span>Latest predicted μ</span><b id="latest-pred">—</b></div>
+        <div><span>Locked cash</span><b id="cash">—</b></div>
+        <div><span>Latest cash</span><b id="latest-cash">—</b></div>
+        <div><span>Firmware OTA</span><b id="ota">—</b></div>
+      </div>
+      <div class="links"><a href="/">Full stock site</a><a href="/picks.json">picks.json</a><a href="/kalman_union_perf.json">backtest json</a></div>
+      <div class="small" style="margin-top:10px" id="site-source">Source: —</div>
+      <div class="small" style="margin-top:6px">The ESP32 fetches the raw GitHub repo every 6 hours; network status and this card are live.</div>
+    </section>
+
+    <section class="card n">
+      <h2>Nearby Wi-Fi</h2>
+      <div class="small" id="scan-note">Boot scan: see eduroam/HKU badges. Press “Scan Wi-Fi” for a live list.</div>
+      <div style="overflow:auto;max-height:280px;margin-top:8px">
+        <table>
+          <thead><tr><th>SSID</th><th>RSSI</th><th>Ch</th><th>Security</th></tr></thead>
+          <tbody id="scan-rows"><tr><td colspan="4" class="small">No live scan yet.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card e">
+      <h2>Event log</h2>
+      <ul id="events"><li><span>—</span><b>Waiting…</b></li></ul>
+      <div class="small" id="http-last" style="margin-top:8px">Last HTTP request: —</div>
+    </section>
+  </div>
+
+  <footer>
+    ESP32-S3 dashboard · served from internal flash · AP <b>StockSite</b> · uplink tries eduroam, falls back to HKU ·
+    <span id="fw">—</span>
+  </footer>
+</div>
+<script>
+(function(){
+  "use strict";
+  var $=function(id){return document.getElementById(id)};
+  function txt(id,v){var e=$(id); if(e && v!==undefined && v!==null) e.textContent=String(v);}
+  function clear(el){while(el && el.firstChild){el.removeChild(el.firstChild);}}
+  function fmtBytes(n){if(n===undefined||n===null)return "—"; var u=["B","KB","MB","GB"]; var i=0; while(n>=1024&&i<u.length-1){n/=1024;i++} return (i? n.toFixed(1):n)+" "+u[i];}
+  function fmtUptime(s){s=Math.max(0,Math.floor(s||0)); var d=Math.floor(s/86400); s%=86400; var h=Math.floor(s/3600); s%=3600; var m=Math.floor(s/60); var sec=s%60;
+    return (d?d+"d ":"")+(h?h+"h ":"")+(m?m+"m ":"")+sec+"s";}
+  function fmtPct(v){if(v===null||v===undefined||isNaN(v))return "—"; return (Number(v)*100).toFixed(2)+"%";}
+  function statusText(c){return ({0:"idle",1:"no SSID",2:"scan done",3:"connected",4:"connect failed",5:"connection lost",6:"disconnected",7:"radio off"}[c]||("status "+c));}
+  function quality(r){if(!r||r>=0)return ["—",0]; if(r>=-50)return ["excellent",100]; if(r>=-60)return ["good",80]; if(r>=-70)return ["fair",60]; if(r>=-80)return ["weak",35]; if(r>=-90)return ["very weak",15]; return ["unusable",5];}
+  function setBadge(id,state,label){var e=$(id); if(!e)return; e.className="badge "+(state||""); e.textContent=label;}
+  function setDot(state){var d=$("state-dot"); if(d) d.className="dot "+(state==="connected"?"ok":(state?"bad":""));}
+  function render(s){
+    var w=s.wifi||{}, u=s.uplink||{}, a=s.ap||{}, d=s.device||{}, h=s.http||{}, f=s.fetch||{}, o=s.ota||{};
+    var state=u.state||"unknown";
+    var label=state==="connected"?"uplink connected":(state==="eduroam"?"trying eduroam":(state==="hku"?"trying HKU":"offline"));
+    setBadge("state-badge",state==="connected"?"ok":"warn",label); setDot(state);
+    txt("state",label); txt("target","target "+(u.target||"—"));
+    txt("sta-status","status "+statusText(w.sta_status));
+    txt("ssid",w.ssid||"—"); txt("ip",w.ip||"—");
+    var rssi=w.rssi, q=quality(rssi);
+    txt("rssi","RSSI "+(rssi? rssi+" dBm":"—")); txt("quality","quality "+q[0]);
+    var rb=$("rssi-bar"); if(rb) rb.style.width=q[1]+"%";
+    txt("channel","channel "+(w.channel||"—")); txt("bssid","BSSID "+(w.bssid||"—"));
+    txt("gateway",w.gateway||"—"); txt("subnet",w.subnet||"—"); txt("dns",w.dns||"—");
+    txt("sta-mac",w.mac||"—");
+    txt("connected-for",u.connected_s?fmtUptime(u.connected_s):"—");
+    txt("counters",(u.attempts||0)+" / "+(u.connects||0)+" / "+(u.losses||0));
+    setBadge("eduroam-seen",u.eduroam_seen?"ok":"warn",(u.eduroam_seen?"eduroam visible "+(u.eduroam_rssi||"")+" dBm ch"+(u.eduroam_channel||"?"):"eduroam not seen"));
+    setBadge("hku-seen",u.hku_seen?"ok":"warn",(u.hku_seen?"HKU visible "+(u.hku_rssi||"")+" dBm ch"+(u.hku_channel||"?"):"HKU not seen"));
+    txt("ap-ssid",a.ssid||"—"); txt("ap-ip",a.ip||"—");
+    txt("ap-clients",(a.clients!==undefined?a.clients:"—")); txt("ap-channel",a.channel||"—"); txt("ap-mac",a.mac||"—");
+    txt("http-requests",h.requests!==undefined?h.requests:"—");
+    var ab=$("ap-clients-bar"); if(ab) ab.style.width=Math.min(100,(a.clients||0)*25)+"%";
+    txt("chip",(d.chip||"—")+" rev "+(d.revision!==undefined?d.revision:"—"));
+    txt("cpu",(d.cpu_mhz||"—")+" MHz");
+    txt("flash",fmtBytes(d.flash_bytes)); txt("psram",fmtBytes(d.psram_bytes)+(d.free_psram!==undefined?" ("+fmtBytes(d.free_psram)+" free)":""));
+    txt("heap",fmtBytes(d.free_heap)+" / "+fmtBytes(d.min_free_heap));
+    txt("max-alloc",fmtBytes(d.max_alloc_heap));
+    txt("sketch",fmtBytes(d.sketch_bytes)+" / "+fmtBytes(d.free_sketch));
+    txt("uptime",fmtUptime(d.uptime_s));
+    txt("reset",d.reset_reason||"—"); txt("device-mac",d.mac||"—");
+    txt("ota","build "+(o.current!==undefined?o.current:"—")+(o.remote?" → "+o.remote:"")+" · "+(o.status||"—"));
+    if(f.source){
+      var src=(f.source==="live"?"Raw GitHub repo fetch":"Embedded fallback");
+      src+=" · index "+(f.index?"ok":"stale")+" · picks "+(f.picks?"ok":"stale")+" · backtest "+(f.perf?"ok":"stale");
+      if(f.last_s!==undefined) src+=" · "+fmtUptime(f.last_s)+" ago";
+      txt("site-source",src);
+    }
+    var ev=s.events||[]; var ul=$("events");
+    if(ul){ clear(ul); if(!ev.length){ var li0=document.createElement("li"); var t0=document.createElement("span"); t0.textContent="—"; var b0=document.createElement("b"); b0.textContent="No events yet"; li0.appendChild(t0); li0.appendChild(b0); ul.appendChild(li0); }
+      else ev.forEach(function(x){var li=document.createElement("li"); var t=document.createElement("span"); t.textContent=fmtUptime(x.age_s); var b=document.createElement("b"); b.textContent=x.text; li.appendChild(t); li.appendChild(b); ul.appendChild(li);}); }
+    txt("http-last","Last HTTP request: "+(h.last_ms!==undefined?fmtUptime(h.last_ms)+" ago":"—"));
+    txt("fw",(d.firmware||"ESP32-S3")+" · "+(d.build||""));
+    txt("last","updated "+new Date().toLocaleTimeString());
+  }
+  function refreshSite(){
+    fetch("/picks.json",{cache:"no-store"}).then(function(r){return r.json()}).then(function(p){
+      var locked=(p.picks||[])[0]||{}, latest=(p.latest_ranking||[])[0]||{};
+      txt("signal-date",p.signal_date||"—"); txt("data-as-of",p.data_as_of||"—");
+      txt("locked-top",p.cash?"CASH":(locked.ticker||"—")); txt("locked-pred",fmtPct(locked.pred_ret));
+      txt("latest-top",latest.ticker||"—"); txt("latest-pred",fmtPct(latest.pred_ret));
+      txt("cash",p.cash?"YES — all cash":"no"); txt("latest-cash",p.latest_cash?"YES — all cash":"no");
+    }).catch(function(){ txt("site-source","picks.json unavailable"); });
+  }
+  function refresh(){
+    fetch("/api/status",{cache:"no-store"}).then(function(r){return r.json()}).then(render).catch(function(){
+      txt("last","status unavailable"); setBadge("state-badge","bad","status unavailable"); setDot("bad");
+    });
+  }
+  function scan(){
+    var btn=$("scanbtn"); if(btn){btn.disabled=true;btn.textContent="Scanning…";}
+    txt("scan-note","Scanning 2.4 GHz… (STA may pause briefly)");
+    fetch("/api/scan",{cache:"no-store"}).then(function(r){return r.json()}).then(function(data){
+      var rows=$("scan-rows"); if(!rows)return; clear(rows);
+      var nets=data.networks||[];
+      if(!nets.length){ var tr=document.createElement("tr"); var td=document.createElement("td"); td.colSpan=4; td.className="small"; td.textContent="No networks found."; tr.appendChild(td); rows.appendChild(tr); }
+      nets.forEach(function(n){
+        var tr=document.createElement("tr");
+        var a=document.createElement("td"); a.textContent=n.ssid||"(hidden)";
+        if(n.ssid==="eduroam"||n.ssid==="HKU") a.style.color="var(--teal)";
+        var b=document.createElement("td"); b.className="num"; b.textContent=n.rssi+" dBm";
+        var c=document.createElement("td"); c.className="num"; c.textContent=n.channel;
+        var d=document.createElement("td"); d.textContent=n.security||"—";
+        tr.appendChild(a);tr.appendChild(b);tr.appendChild(c);tr.appendChild(d);rows.appendChild(tr);
+      });
+      txt("scan-note","Live scan: "+nets.length+" network(s).");
+    }).catch(function(){ txt("scan-note","Scan failed."); })
+      .then(function(){ if(btn){btn.disabled=false;btn.textContent="Scan Wi-Fi";} });
+  }
+  var sb=$("scanbtn"); if(sb) sb.addEventListener("click",scan);
+  refreshSite(); setInterval(refreshSite,60000);
+  refresh(); setInterval(refresh,2000);
+})();
+</script>
+</body>
+</html>

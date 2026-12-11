@@ -1,0 +1,6 @@
+StockSite/eduroam_secret.h
+StockSite/site_data.h
+build/arduino/
+build/StockSite_local.bin
+build/*.local.bin
+eduroam_secret.local.h
