@@ -91,7 +91,9 @@ jobs:
         # deploy that builds from the repo does not show an expired page.
         # Commits when the weekly signal or the latest market date changes.
         # Never push from a manually dispatched non-default ref.
-        if: github.ref == 'refs/heads/master'
+        # Run even if the Pages deploy fails: the raw-repo feed (ESP32) is
+        # independent of Pages and must still receive the daily snapshot.
+        if: always() && github.ref == 'refs/heads/master'
         shell: bash
         run: |
           set -euo pipefail
