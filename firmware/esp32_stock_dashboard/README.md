@@ -22,38 +22,34 @@ OTA-update its own firmware from the repository.
   provisioning build writes them once; the public OTA binary contains only
   placeholders and reads NVS. Never commit the real credentials or a binary
   built with them.
-- **Futu SIMULATE trading**: the ESP32 speaks the native Futu OpenD protocol
-  (protobuf + 44-byte `FT` framing, SHA-1 body hash) over the CH343 USB serial
-  link. A host relay (`tools/futu_usb_proxy.py`) is a dumb byte pipe to
-  `127.0.0.1:11111`. No Futu SDK or OpenD runs on the device, and no Futu
-  credentials are stored on it.
+- **Alpaca paper trading**: the ESP32 calls `paper-api.alpaca.markets` over
+  HTTPS directly. No laptop, gateway, relay or SDK is involved. Keys are
+  provisioned into NVS and sent only to Alpaca's paper endpoint.
 
-## Futu SIMULATE trading
+## Alpaca paper trading
 
-The trading client is in `StockSite/futu_client.{h,cpp}` (protocol) and the
-weekly rebalance lives in `StockSite.ino` (`trade_*`). It mirrors the host
-bridge: equal weight across the weekly picks, whole shares, sell before buy,
-2% cash buffer, 0.5% limit-price buffer, DAY limit orders, US market hours.
+The client is in `StockSite/alpaca_client.{h,cpp}`; the weekly rebalance lives
+in `StockSite.ino` (`trade_*`). It is equal weight across the weekly picks,
+whole shares, sell before buy, 2% cash buffer, 0.5% limit-price buffer, DAY
+limit orders, US market hours.
 
-Start the relay (it also prints the ESP32 log lines):
+### Provision the paper keys (once)
+
+Open the device's AP and browse to `http://192.168.4.1/setup`, then enter the
+Alpaca **paper** key ID (`PK...`), secret, and the AP password. Keys are stored
+in NVS and survive OTA updates.
+
+Keys can also be set over the local serial link:
 
 ```bash
-python3 tools/futu_usb_proxy.py --port /dev/ttyACM0
+python3 tools/futu_usb_proxy.py --cmd "ALPACA_KEY=PK..." --cmd "ALPACA_SECRET=..."
+python3 tools/futu_usb_proxy.py --cmd ALPACA_TEST
 ```
 
-To keep it running at login, install it as a user service:
+### Controls
 
 ```bash
-mkdir -p ~/.config/systemd/user
-# unit body: ExecStart=<repo>/.venv/bin/python <repo>/firmware/.../tools/futu_usb_proxy.py --port /dev/ttyACM0
-systemctl --user daemon-reload
-systemctl --user enable --now futu-usb-relay.service
-```
-
-Commands are sent over the local serial link, not the network:
-
-```bash
-# one-shot status / order-path self-test (BUY 1 AAPL @ $1.00, then cancel)
+# status and order-path self-test (BUY 1 AAPL @ $1.00, then cancel)
 python3 tools/futu_usb_proxy.py --cmd STATUS --cmd SELFTEST
 
 # turn weekly rebalancing on/off (persisted in NVS)
@@ -64,21 +60,29 @@ python3 tools/futu_usb_proxy.py --cmd DISABLE
 python3 tools/futu_usb_proxy.py --cmd RUN
 ```
 
+The serial relay is only needed for these commands; day-to-day trading and the
+web UI work without it.
+
 Safety properties:
 
-- `TrdEnv` is hard-coded to SIMULATE (0); there is no real-money path.
-- The relay only exists while the host runs the script; without its heartbeat
-  the firmware marks the link down and stops trading.
-- A rebalance does nothing while any earlier order is still live, and marks a
-  signal done only when the portfolio matches the equal-weight target.
-- Stale signals are refused outside `valid_from`..`valid_until`.
-- `/api/status` and `/api/futu` expose link, account, positions and plan.
+- The paper endpoint is hard-coded; there is no live-money path.
+- A rebalance does nothing while any earlier order is open, and marks a signal
+  done only when the portfolio matches the equal-weight target.
+- Stale signals are refused outside `valid_from`..`valid_until`, and entries
+  more than three days after `valid_from` are skipped.
+- `/api/status` and `/api/alpaca` expose account, positions, orders and plan.
+
+The previous local-Futu implementation is kept under `legacy_futu/` for
+reference; it is not compiled.
 
 ## Endpoints
 
 - `/` — stock site
 - `/dashboard` — network/site dashboard
-- `/api/status` — JSON status (uplink, AP, device, fetch, OTA, events)
+- `/api/status` — JSON status (uplink, AP, device, fetch, OTA, alpaca, events)
+- `/api/alpaca` — paper account, positions, open orders, trade state
+- `/api/alpaca/config` — POST paper keys (requires the AP password)
+- `/setup` — one-page key provisioning form
 - `/api/scan` — live Wi-Fi scan
 - `/picks.json`, `/kalman_union_perf.json`
 

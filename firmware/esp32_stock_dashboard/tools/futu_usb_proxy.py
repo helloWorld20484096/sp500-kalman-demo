@@ -124,9 +124,13 @@ def main() -> int:
         return 2
 
     host, port = args.tcp.rsplit(":", 1)
-    sock = socket.create_connection((host, int(port)), timeout=5)
-    sock.setblocking(False)
-    print(f"openD: connected to {args.tcp}", flush=True)
+    try:
+        sock = socket.create_connection((host, int(port)), timeout=5)
+        sock.setblocking(False)
+        print(f"openD: connected to {args.tcp}", flush=True)
+    except OSError as exc:
+        sock = None
+        print(f"openD: not available ({exc}); serial-only mode", flush=True)
 
     ser = serial.Serial(
         args.port,
@@ -167,7 +171,7 @@ def main() -> int:
     ]
 
     while True:
-        rlist = [ser, sock]
+        rlist = [ser] + ([sock] if sock is not None else [])
         try:
             readable, _, _ = select.select(rlist, [], [], 0.2)
         except (OSError, ValueError):
@@ -189,16 +193,17 @@ def main() -> int:
                         print(f"esp32 -> OpenD proto={proto} len={len(pkt)}", flush=True)
                     except OSError as exc:
                         print(f"tcp send error: {exc}", file=sys.stderr, flush=True)
-                        return 1
 
-        if sock in readable:
+        if sock is not None and sock in readable:
             try:
                 chunk = sock.recv(4096)
             except BlockingIOError:
                 chunk = b""
             if not chunk:
                 print("OpenD closed the connection", file=sys.stderr, flush=True)
-                break
+                sock.close()
+                sock = None
+                continue
             tcp_buf += chunk
             for pkt in extract_packets(tcp_buf, lambda _b: None):
                 try:
@@ -247,7 +252,8 @@ def main() -> int:
             t_last = now
 
     try:
-        sock.close()
+        if sock is not None:
+            sock.close()
     finally:
         ser.close()
     return 0

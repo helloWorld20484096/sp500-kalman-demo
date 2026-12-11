@@ -18,7 +18,7 @@
 #include "site_data.h"
 #include "eduroam_secret.h"
 #include "version.h"
-#include "futu_client.h"
+#include "alpaca_client.h"
 
 #ifndef EAP_PROVISIONED
 #define EAP_PROVISIONED 0
@@ -130,38 +130,39 @@ static void add_event(const char *fmt, ...) {
 
 static String json_escape(const String &in);
 
-// ---- Futu OpenD link -------------------------------------------------------
-// The ESP32 speaks the native Futu protocol over the CH343 serial link; the
-// host runs tools/futu_usb_proxy.py as a dumb relay to 127.0.0.1:11111.
-// SIMULATE only; no credentials are stored on the device.
-#define FUTU_ENABLE 1
-static FutuClient futu;
-static unsigned long futu_bridge_seen = 0;
-static unsigned long futu_next_connect = 0;
-static unsigned long futu_next_keepalive = 0;
-static unsigned long futu_next_poll = 0;
-static uint64_t futu_acc_id = 0;
-static bool futu_ever_online = false;
-static char futu_state[28] = "offline";
+static String json_escape(const String &in);
+
+// ---- Alpaca paper trading --------------------------------------------------
+// The ESP32 calls Alpaca's REST API directly over Wi-Fi; no gateway, laptop or
+// host process is needed.  Keys are provisioned into NVS (serial command or
+// the /setup page) and are never compiled into the firmware.  The paper
+// endpoint is hard-coded.
+#define BROKER_ENABLE 1
+static AlpacaClient alpaca;
+static Preferences trade_prefs;
+static Preferences alpaca_prefs;
+static String alpaca_key;
+static String alpaca_secret;
+static char broker_state[40] = "unprovisioned";
+static unsigned long broker_next_poll = 0;
+static unsigned long broker_rtt_ms = 0;
+static AlpacaAccount broker_acct;
+static std::vector<AlpacaPosition> broker_positions;
+static std::vector<AlpacaOrder> broker_orders;
 
 static void trade_command(const String &cmd);
 
-static bool futu_bridge_alive() {
-  return futu_bridge_seen && (millis() - futu_bridge_seen) < 12000;
-}
-
-// The relay sends a periodic "ESP_BRIDGE" beacon on the serial line; seeing
-// it is what tells the firmware a host relay is attached.
-static char bridge_line[64];
+// Command lines arrive over the local serial link as
+//   FT_CMD:<nonce>:<command>
+// and are retried by the host until it sees FT_ACK:<nonce>.
+static char bridge_line[192];
 static size_t bridge_line_len = 0;
-static char bridge_last_nonce[16] = "";
+static char bridge_last_nonce[20] = "";
 
 static void bridge_feed(char c) {
   if (c == '\n' || c == '\r') {
     bridge_line[bridge_line_len] = 0;
     if (strncmp(bridge_line, "FT_CMD:", 7) == 0) {
-      // Framed as FT_CMD:<nonce>:<command>.  The relay retries until it sees
-      // FT_ACK:<nonce>, and the nonce makes retries idempotent.
       char *p = bridge_line + 7;
       char *colon = strchr(p, ':');
       if (colon && (size_t)(colon - p) < sizeof(bridge_last_nonce)) {
@@ -172,8 +173,6 @@ static void bridge_feed(char c) {
           trade_command(String(colon + 1));
         }
       }
-    } else if (strstr(bridge_line, "ESP_BRIDGE")) {
-      futu_bridge_seen = millis();
     }
     bridge_line_len = 0;
   } else if (bridge_line_len < sizeof(bridge_line) - 1) {
@@ -183,30 +182,13 @@ static void bridge_feed(char c) {
   }
 }
 
-static void futu_text_sink(char c) { bridge_feed(c); }
-
-static void futu_service_bridge() {
+static void bridge_service() {
   while (Serial.available()) bridge_feed((char)Serial.read());
 }
 
-static bool futu_select_account() {
-  futu_acc_id = 0;
-  for (const FutuAcc &a : futu.accounts) {
-    if (a.trdEnv != FUTU_TRD_SIMULATE) continue;
-    for (int32_t m : a.markets) {
-      if (m == FUTU_MKT_US) {
-        futu_acc_id = a.accID;
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
 // ---- weekly rebalance ------------------------------------------------------
-// Mirrors the host bridge: equal weight across the model's weekly picks,
-// whole shares, sell before buy, 2% cash buffer, 0.5% limit-price buffer.
-static Preferences trade_prefs;
+// Equal weight across the model's weekly picks, whole shares, sell before
+// buy, 2% cash buffer, 0.5% limit-price buffer, DAY limit orders.
 static bool trade_enabled = false;
 static String trade_signal_date;
 static String trade_valid_from;
@@ -281,24 +263,20 @@ static void trade_parse_picks() {
                      (trade_cash_week || !trade_targets.empty());
 }
 
-// US/Eastern market hours, 09:35-15:50, Mon-Fri.
-static bool trade_market_open_now() {
-  time_t now = time(nullptr);
-  if (now < 1700000000) return false;  // NTP not synced yet
-  struct tm g;
-  gmtime_r(&now, &g);
-  if (g.tm_wday == 0 || g.tm_wday == 6) return false;
-
-  int month = g.tm_mon + 1;
-  int first_sun = 1 + (7 - ((g.tm_wday - (g.tm_mday - 1) % 7 + 7) % 7)) % 7;
-  bool dst = false;
-  if (month > 3 && month < 11) dst = true;
-  else if (month == 3) dst = g.tm_mday >= first_sun + 7;
-  else if (month == 11) dst = g.tm_mday < first_sun;
-
-  int et_minutes = (g.tm_hour * 60 + g.tm_min) - (dst ? 240 : 300);
-  if (et_minutes < 0) et_minutes += 1440;
-  return et_minutes >= 575 && et_minutes <= 950;
+// Days since 1970-01-01 for a YYYY-MM-DD string (portable civil-date math).
+static long trade_date_days(const String &iso) {
+  if (iso.length() < 10) return -1;
+  int y = iso.substring(0, 4).toInt();
+  int m = iso.substring(5, 7).toInt();
+  int d = iso.substring(8, 10).toInt();
+  if (y < 1970 || m < 1 || m > 12 || d < 1 || d > 31) return -1;
+  y -= (m <= 2) ? 1 : 0;
+  const int era = (y >= 0 ? y : y - 399) / 400;
+  const unsigned yoe = (unsigned)(y - era * 400);
+  const unsigned doy =
+      (153u * (unsigned)(m + (m > 2 ? -3 : 9)) + 2u) / 5u + (unsigned)d - 1u;
+  const unsigned doe = yoe * 365u + yoe / 4u - yoe / 100u + doy;
+  return (long)era * 146097L + (long)doe - 719468L;
 }
 
 static String trade_today_et() {
@@ -320,20 +298,26 @@ static String trade_today_et() {
   return String(buf);
 }
 
-// Days since 1970-01-01 for a YYYY-MM-DD string (portable civil-date math).
-static long trade_date_days(const String &iso) {
-  if (iso.length() < 10) return -1;
-  int y = iso.substring(0, 4).toInt();
-  int m = iso.substring(5, 7).toInt();
-  int d = iso.substring(8, 10).toInt();
-  if (y < 1970 || m < 1 || m > 12 || d < 1 || d > 31) return -1;
-  y -= (m <= 2) ? 1 : 0;
-  const int era = (y >= 0 ? y : y - 399) / 400;
-  const unsigned yoe = (unsigned)(y - era * 400);
-  const unsigned doy =
-      (153u * (unsigned)(m + (m > 2 ? -3 : 9)) + 2u) / 5u + (unsigned)d - 1u;
-  const unsigned doe = yoe * 365u + yoe / 4u - yoe / 100u + doy;
-  return (long)era * 146097L + (long)doe - 719468L;
+// Alpaca's clock is authoritative; fall back to local ET math if it fails.
+static bool trade_market_open_now() {
+  if (alpaca.ready()) {
+    bool open = false;
+    if (alpaca.getClock(&open)) return open;
+  }
+  time_t now = time(nullptr);
+  if (now < 1700000000) return false;
+  struct tm g;
+  gmtime_r(&now, &g);
+  if (g.tm_wday == 0 || g.tm_wday == 6) return false;
+  int month = g.tm_mon + 1;
+  int first_sun = 1 + (7 - ((g.tm_wday - (g.tm_mday - 1) % 7 + 7) % 7)) % 7;
+  bool dst = false;
+  if (month > 3 && month < 11) dst = true;
+  else if (month == 3) dst = g.tm_mday >= first_sun + 7;
+  else if (month == 11) dst = g.tm_mday < first_sun;
+  int et_minutes = (g.tm_hour * 60 + g.tm_min) - (dst ? 240 : 300);
+  if (et_minutes < 0) et_minutes += 1440;
+  return et_minutes >= 575 && et_minutes <= 950;
 }
 
 static bool trade_target_has(const String &ticker) {
@@ -347,24 +331,22 @@ static double trade_round_price(double p) {
   return p >= 1.0 ? round(p * 100.0) / 100.0 : round(p * 10000.0) / 10000.0;
 }
 
-static bool trade_any_live_order() {
-  for (const FutuOrderInfo &o : futu.orders) {
-    if (o.status == 1 || o.status == 2 || o.status == 5 || o.status == 10 ||
-        o.status == 12 || o.status == 13) {
-      return true;
-    }
+static double trade_held_qty(const std::vector<AlpacaPosition> &positions,
+                             const String &symbol) {
+  for (const AlpacaPosition &p : positions) {
+    if (symbol == p.symbol) return p.qty;
   }
-  return false;
+  return 0;
 }
 
 // Reconcile the account toward the weekly target.  Safe to re-run: it does
-// nothing while an earlier order is still live, and stops once the portfolio
+// nothing while an earlier order is still open, and stops once the portfolio
 // matches the target.
 static void trade_execute(bool force) {
   trade_last_error = "";
   trade_last_plan = "";
-  if (!futu.connected() || futu_acc_id == 0) {
-    trade_last_error = "futu offline";
+  if (!alpaca.ready()) {
+    trade_last_error = "no api keys";
     return;
   }
   if (!trade_have_picks) {
@@ -380,8 +362,6 @@ static void trade_execute(bool force) {
       return;
     }
   }
-  // Enter only in the first days of the signal's window; a late entry would
-  // hold a different period from the backtest.
   if (!force && !trade_valid_from.isEmpty()) {
     long today = trade_date_days(trade_today_et());
     long start = trade_date_days(trade_valid_from);
@@ -395,22 +375,22 @@ static void trade_execute(bool force) {
     return;
   }
 
-  if (!futu.getFunds(futu_acc_id, FUTU_MKT_US) ||
-      !futu.getPositions(futu_acc_id, FUTU_MKT_US) ||
-      !futu.getOrderList(futu_acc_id, FUTU_MKT_US)) {
-    trade_last_error = String("query: ") + futu.lastError();
+  if (!alpaca.getAccount(&broker_acct) ||
+      !alpaca.getPositions(&broker_positions) ||
+      !alpaca.getOpenOrders(&broker_orders)) {
+    trade_last_error = String("query: ") + alpaca.lastError();
     return;
   }
-  if (trade_any_live_order()) {
+  if (!broker_orders.empty()) {
     char b[64];
-    snprintf(b, sizeof(b), "waiting on %u live order(s)",
-             (unsigned)futu.orders.size());
+    snprintf(b, sizeof(b), "waiting on %u open order(s)",
+             (unsigned)broker_orders.size());
     trade_last_error = b;
     return;
   }
 
   trade_runs++;
-  const double equity = futu.funds.totalAssets;
+  const double equity = broker_acct.equity;
   const size_t n = trade_targets.size();
   double budget = (n && !trade_cash_week)
                       ? equity * (1.0 - TRADE_CASH_BUFFER) / (double)n
@@ -420,22 +400,20 @@ static void trade_execute(bool force) {
 
   // 1) sells: anything not in the target, or all positions on a cash week.
   int sells_placed = 0;
-  for (const FutuPosition &p : futu.positions) {
+  for (const AlpacaPosition &p : broker_positions) {
     if (p.qty <= 0) continue;
-    bool keep = !trade_cash_week && trade_target_has(String(p.code).substring(3));
+    bool keep = !trade_cash_week && trade_target_has(String(p.symbol));
     if (keep) continue;
-    double px = trade_round_price(p.price * (1.0 - TRADE_LIMIT_BPS / 10000.0));
+    double px = trade_round_price(p.current_price * (1.0 - TRADE_LIMIT_BPS / 10000.0));
     if (px <= 0) continue;
-    snprintf(buf, sizeof(buf), "SELL %s x%.0f @ %.2f", p.code, p.qty, px);
+    snprintf(buf, sizeof(buf), "SELL %s x%.0f @ %.2f", p.symbol, p.qty, px);
     if (!trade_enabled) {
       plan += String(buf) + " (dry) ; ";
       continue;
     }
-    FutuOrderAck ack;
-    String remark = String("kalman_") + trade_signal_date + "_SELL";
-    if (!futu.placeLimitOrder(futu_acc_id, FUTU_MKT_US, p.code, FUTU_SIDE_SELL,
-                              p.qty, px, remark.c_str(), &ack)) {
-      trade_last_error = String("sell ") + p.code + ": " + futu.lastError();
+    AlpacaOrder ack;
+    if (!alpaca.placeLimitOrder(p.symbol, "sell", floor(p.qty), px, &ack)) {
+      trade_last_error = String("sell ") + p.symbol + ": " + alpaca.lastError();
       plan += String(buf) + " FAILED ; ";
     } else {
       trade_orders++;
@@ -449,61 +427,56 @@ static void trade_execute(bool force) {
   if (trade_enabled && sells_placed > 0) {
     for (int i = 0; i < 15; i++) {
       delay(2000);
-      futu.getPositions(futu_acc_id, FUTU_MKT_US);
-      futu.getOrderList(futu_acc_id, FUTU_MKT_US);
-      if (!trade_any_live_order()) break;
+      alpaca.getPositions(&broker_positions);
+      alpaca.getOpenOrders(&broker_orders);
+      if (broker_orders.empty()) break;
     }
-    futu.getFunds(futu_acc_id, FUTU_MKT_US);
-    futu.getPositions(futu_acc_id, FUTU_MKT_US);
+    alpaca.getAccount(&broker_acct);
+    alpaca.getPositions(&broker_positions);
     budget = (n && !trade_cash_week)
-                 ? futu.funds.totalAssets * (1.0 - TRADE_CASH_BUFFER) / (double)n
+                 ? broker_acct.equity * (1.0 - TRADE_CASH_BUFFER) / (double)n
                  : 0.0;
   }
 
   // 2) buys: top up every target to its equal-weight budget.
   if (!trade_cash_week && budget > 0) {
-    for (const String &t : trade_targets) {
-      String code = String("US.") + t;
-      double held = 0;
-      for (const FutuPosition &p : futu.positions) {
-        if (String(p.code) == code) held = p.qty;
-      }
-      double px = 0, prev = 0;
-      bool suspended = false;
-      if (!futu.getSnapshot(t.c_str(), &px, &prev, &suspended) || px <= 0) {
-        plan += String("quote ") + t + " failed ; ";
-        continue;
-      }
-      if (suspended) {
-        plan += String("skip ") + t + " suspended ; ";
-        continue;
-      }
-      double want_qty = floor(budget / px);
-      double delta = want_qty - held;
-      if (delta < 1.0) continue;
-      double limit = trade_round_price(px * (1.0 + TRADE_LIMIT_BPS / 10000.0));
-      snprintf(buf, sizeof(buf), "BUY %s x%.0f @ %.2f", t.c_str(), delta, limit);
-      if (!trade_enabled) {
-        plan += String(buf) + " (dry) ; ";
-        continue;
-      }
-      FutuOrderAck ack;
-      String remark = String("kalman_") + trade_signal_date + "_BUY";
-      if (!futu.placeLimitOrder(futu_acc_id, FUTU_MKT_US, code.c_str(),
-                                FUTU_SIDE_BUY, delta, limit, remark.c_str(),
-                                &ack)) {
-        trade_last_error = String("buy ") + t + ": " + futu.lastError();
-        plan += String(buf) + " FAILED ; ";
-      } else {
-        trade_orders++;
-        plan += String(buf) + " ok ; ";
+    std::vector<String> symbols = trade_targets;
+    std::vector<double> prices;
+    if (!alpaca.getLastPrices(symbols, &prices)) {
+      trade_last_error = String("quotes: ") + alpaca.lastError();
+      plan += "quotes failed ; ";
+    } else {
+      for (size_t i = 0; i < symbols.size(); i++) {
+        const String &t = symbols[i];
+        double px = prices[i];
+        if (px <= 0) {
+          plan += String("quote ") + t + " failed ; ";
+          continue;
+        }
+        double held = trade_held_qty(broker_positions, t);
+        double want_qty = floor(budget / px);
+        double delta = want_qty - held;
+        if (delta < 1.0) continue;
+        double limit = trade_round_price(px * (1.0 + TRADE_LIMIT_BPS / 10000.0));
+        snprintf(buf, sizeof(buf), "BUY %s x%.0f @ %.2f", t.c_str(), delta, limit);
+        if (!trade_enabled) {
+          plan += String(buf) + " (dry) ; ";
+          continue;
+        }
+        AlpacaOrder ack;
+        if (!alpaca.placeLimitOrder(t.c_str(), "buy", delta, limit, &ack)) {
+          trade_last_error = String("buy ") + t + ": " + alpaca.lastError();
+          plan += String(buf) + " FAILED ; ";
+        } else {
+          trade_orders++;
+          plan += String(buf) + " ok ; ";
+        }
       }
     }
   }
 
   trade_last_plan = plan;
   if (plan.isEmpty()) {
-    // Already at target: remember this signal.
     trade_signal_done = trade_signal_date;
     trade_prefs.putString("done", trade_signal_done);
     add_event("trade: %s at target (%.0f USD)", trade_signal_date.c_str(), equity);
@@ -513,22 +486,21 @@ static void trade_execute(bool force) {
 }
 
 static void trade_selftest() {
-  if (!futu.connected() || futu_acc_id == 0) {
-    add_event("selftest: futu offline");
+  if (!alpaca.ready()) {
+    add_event("selftest: no api keys");
     return;
   }
-  FutuOrderAck ack;
-  if (!futu.placeLimitOrder(futu_acc_id, FUTU_MKT_US, "US.AAPL",
-                            FUTU_SIDE_BUY, 1, 1.00, "kalman_selftest", &ack)) {
-    add_event("selftest order failed: %s", futu.lastError());
+  AlpacaOrder ack;
+  if (!alpaca.placeLimitOrder("AAPL", "buy", 1, 1.00, &ack)) {
+    add_event("selftest order failed: %s", alpaca.lastError().c_str());
     return;
   }
-  add_event("selftest order ok id=%llu", (unsigned long long)ack.orderID);
+  add_event("selftest order ok id=%s", ack.id);
   delay(1500);
-  if (futu.cancelOrder(futu_acc_id, FUTU_MKT_US, ack.orderID)) {
+  if (alpaca.cancelOrder(ack.id)) {
     add_event("selftest cancel ok");
   } else {
-    add_event("selftest cancel failed: %s", futu.lastError());
+    add_event("selftest cancel failed: %s", alpaca.lastError().c_str());
   }
 }
 
@@ -553,13 +525,31 @@ static void trade_command(const String &cmd) {
               trade_signal_date.c_str(), trade_signal_done.c_str(),
               trade_enabled ? 1 : 0, (unsigned)trade_orders,
               (unsigned)trade_runs, trade_last_error.c_str());
+  } else if (cmd.startsWith("ALPACA_KEY=")) {
+    alpaca_key = cmd.substring(11);
+    alpaca_prefs.putString("key", alpaca_key);
+    alpaca.begin(alpaca_key, alpaca_secret);
+    add_event("alpaca: key saved (%u chars)", (unsigned)alpaca_key.length());
+  } else if (cmd.startsWith("ALPACA_SECRET=")) {
+    alpaca_secret = cmd.substring(14);
+    alpaca_prefs.putString("secret", alpaca_secret);
+    alpaca.begin(alpaca_key, alpaca_secret);
+    add_event("alpaca: secret saved (%u chars)", (unsigned)alpaca_secret.length());
+  } else if (cmd == "ALPACA_TEST") {
+    AlpacaAccount a;
+    if (alpaca.getAccount(&a)) {
+      add_event("alpaca test ok: equity=%.0f cash=%.0f active=%d", a.equity,
+                a.cash, a.active ? 1 : 0);
+    } else {
+      add_event("alpaca test failed: %s", alpaca.lastError().c_str());
+    }
   } else {
     add_event("trade: unknown command '%s'", cmd.c_str());
   }
 }
 
 static void trade_task() {
-  if (!futu.connected() || futu_acc_id == 0) return;
+  if (!alpaca.ready()) return;
   if ((long)(millis() - trade_next_run) < 0) return;
   if (!trade_enabled) return;
   if (trade_signal_done == trade_signal_date) return;
@@ -568,102 +558,54 @@ static void trade_task() {
   trade_next_run = millis() + (trade_last_error.isEmpty() ? 30000 : 300000);
 }
 
-static void futu_task() {
-#if FUTU_ENABLE
-  if (!futu_bridge_alive()) {
-    if (futu.connected()) {
-      futu.end();
-      strcpy(futu_state, "bridge lost");
-      add_event("futu: relay lost");
-    }
+static void broker_task() {
+#if BROKER_ENABLE
+  if (!alpaca.ready()) {
+    strcpy(broker_state, "unprovisioned");
     return;
   }
-  if (!futu.connected()) {
-    if ((long)(millis() - futu_next_connect) < 0) return;
-    futu_next_connect = millis() + 15000;
-    strcpy(futu_state, "connecting");
-    futu.begin(&Serial, "esp32-stock");
-    if (!futu.initConnect()) {
-      strcpy(futu_state, "init failed");
-      add_event("futu init: %s", futu.lastError());
-      return;
-    }
-    if (!futu.getAccList()) {
-      strcpy(futu_state, "account query failed");
-      add_event("futu accounts: %s", futu.lastError());
-      futu.end();
-      return;
-    }
-    if (!futu_select_account()) {
-      strcpy(futu_state, "no US simulate account");
-      add_event("futu: no US simulate account (%u accounts)",
-                (unsigned)futu.accounts.size());
-      futu.end();
-      return;
-    }
-    if (!futu.getFunds(futu_acc_id, FUTU_MKT_US)) {
-      strcpy(futu_state, "funds query failed");
-      add_event("futu funds: %s", futu.lastError());
-      futu.end();
-      return;
-    }
-    futu.getPositions(futu_acc_id, FUTU_MKT_US);
-    strcpy(futu_state, "online");
-    futu_ever_online = true;
-    add_event("futu online: conn=%llu user=%llu acc=%llu cash=%.0f",
-              (unsigned long long)futu.connID(),
-              (unsigned long long)futu.loginUserID(),
-              (unsigned long long)futu_acc_id, futu.funds.cash);
-    futu_next_keepalive = millis() + 5000;
-    futu_next_poll = millis() + 60000;
+  if ((long)(millis() - broker_next_poll) < 0) return;
+  broker_next_poll = millis() + 60000;
+  const unsigned long t = millis();
+  if (!alpaca.getAccount(&broker_acct)) {
+    strcpy(broker_state, "account error");
+    add_event("alpaca: %s (HTTP %d)", alpaca.lastError().c_str(),
+              alpaca.lastHttp());
     return;
   }
-
-  if ((long)(millis() - futu_next_keepalive) >= 0) {
-    futu_next_keepalive = millis() + 5000;
-    if (futu.keepAlive()) {
-      // A successful request also proves the relay is alive, even if beacons
-      // were missed while the main loop was blocked on TLS.
-      futu_bridge_seen = millis();
-    } else {
-      add_event("futu keepalive failed: %s", futu.lastError());
-      futu.end();
-      strcpy(futu_state, "keepalive failed");
-      futu_next_connect = millis() + 15000;
-      return;
-    }
-  }
-
-  if ((long)(millis() - futu_next_poll) >= 0) {
-    futu_next_poll = millis() + 60000;
-    futu.getFunds(futu_acc_id, FUTU_MKT_US);
-    futu.getPositions(futu_acc_id, FUTU_MKT_US);
-  }
-
+  broker_rtt_ms = millis() - t;
+  alpaca.getPositions(&broker_positions);
+  alpaca.getOpenOrders(&broker_orders);
+  strcpy(broker_state, "online");
   trade_task();
 #endif
 }
 
-static void handleFutu() {
+static void handleAlpaca() {
   count_request();
   String j;
-  j.reserve(700);
-  j = "{\"enabled\":";
-  j += FUTU_ENABLE ? "true" : "false";
-  j += ",\"bridge\":";
-  j += futu_bridge_alive() ? "true" : "false";
-  j += ",\"state\":\"" + json_escape(String(futu_state)) + "\"";
-  j += ",\"online\":" + String(futu.connected() ? "true" : "false");
-  j += ",\"server_ver\":" + String((long)futu.serverVer());
-  j += ",\"conn_id\":" + String((unsigned long long)futu.connID());
-  j += ",\"user_id\":" + String((unsigned long long)futu.loginUserID());
-  j += ",\"acc_id\":" + String((unsigned long long)futu_acc_id);
-  j += ",\"cash\":" + String(futu.funds.cash, 2);
-  j += ",\"total_assets\":" + String(futu.funds.totalAssets, 2);
-  j += ",\"market_val\":" + String(futu.funds.marketVal, 2);
-  j += ",\"rtt_ms\":" + String(futu.rttMs());
-  j += ",\"ret\":" + String((long)futu.retType());
-  j += ",\"msg\":\"" + json_escape(futu.retMsg()) + "\"";
+  j.reserve(1600);
+  j = "{\"provisioned\":";
+  j += alpaca.ready() ? "true" : "false";
+  j += ",\"state\":\"" + json_escape(String(broker_state)) + "\"";
+  j += ",\"http\":" + String(alpaca.lastHttp());
+  j += ",\"rtt_ms\":" + String(broker_rtt_ms);
+  j += ",\"account\":{\"active\":";
+  j += broker_acct.active ? "true" : "false";
+  j += ",\"cash\":" + String(broker_acct.cash, 2);
+  j += ",\"equity\":" + String(broker_acct.equity, 2);
+  j += ",\"buying_power\":" + String(broker_acct.buying_power, 2);
+  j += "}";
+  j += ",\"positions\":[";
+  for (size_t i = 0; i < broker_positions.size(); i++) {
+    const AlpacaPosition &p = broker_positions[i];
+    if (i) j += ",";
+    j += "{\"symbol\":\"" + json_escape(String(p.symbol)) + "\"";
+    j += ",\"qty\":" + String(p.qty, 2);
+    j += ",\"price\":" + String(p.current_price, 3);
+    j += ",\"value\":" + String(p.market_value, 2) + "}";
+  }
+  j += "],\"open_orders\":" + String((unsigned)broker_orders.size());
   j += ",\"trade\":{\"enabled\":";
   j += trade_enabled ? "true" : "false";
   j += ",\"signal\":\"" + json_escape(trade_signal_date) + "\"";
@@ -674,19 +616,60 @@ static void handleFutu() {
   j += ",\"orders\":" + String((unsigned long)trade_orders);
   j += ",\"plan\":\"" + json_escape(trade_last_plan) + "\"";
   j += ",\"error\":\"" + json_escape(trade_last_error) + "\"}";
-  j += ",\"positions\":[";
-  for (size_t i = 0; i < futu.positions.size(); i++) {
-    const FutuPosition &p = futu.positions[i];
-    if (i) j += ",";
-    j += "{\"code\":\"" + json_escape(String(p.code)) + "\"";
-    j += ",\"qty\":" + String(p.qty, 2);
-    j += ",\"price\":" + String(p.price, 3);
-    j += ",\"val\":" + String(p.val, 2);
-    j += ",\"pl\":" + String(p.plVal, 2) + "}";
-  }
-  j += "]}";
+  j += "}";
   server.sendHeader("Cache-Control", "no-store");
   server.send(200, "application/json; charset=utf-8", j);
+}
+
+static void handleAlpacaConfig() {
+  if (!server.hasArg("pin") || server.arg("pin") != String(AP_PASSWORD)) {
+    server.send(403, "application/json", "{\"ok\":false,\"error\":\"bad pin\"}");
+    return;
+  }
+  String key = server.arg("key");
+  String secret = server.arg("secret");
+  key.trim();
+  secret.trim();
+  if (key.length() < 8 || secret.length() < 8) {
+    server.send(400, "application/json",
+                "{\"ok\":false,\"error\":\"key/secret too short\"}");
+    return;
+  }
+  alpaca_key = key;
+  alpaca_secret = secret;
+  alpaca_prefs.putString("key", key);
+  alpaca_prefs.putString("secret", secret);
+  alpaca.begin(key, secret);
+  broker_next_poll = 0;
+  add_event("alpaca: keys provisioned via web");
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", "{\"ok\":true}");
+}
+
+static void handleSetup() {
+  count_request();
+  String html =
+      "<!doctype html><meta charset=utf-8><meta name=viewport "
+      "content='width=device-width,initial-scale=1'>"
+      "<title>Alpaca setup</title>"
+      "<style>body{background:#080e19;color:#eef3fb;font:15px/1.5 "
+      "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;margin:0;padding:22px}"
+      "h1{font-size:20px}label{display:block;margin:14px 0 4px;color:#93a4c3}"
+      "input{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;"
+      "border:1px solid #2a3a55;background:#0c1526;color:#eef3fb;font-size:15px}"
+      "button{margin-top:18px;width:100%;padding:13px;border:0;border-radius:10px;"
+      "background:#2dd4bf;color:#06221d;font-weight:700;font-size:15px}"
+      "p{color:#93a4c3;font-size:13px}</style>"
+      "<h1>Alpaca paper keys</h1>"
+      "<p>Use paper-trading keys (PK...). They are stored in NVS on the ESP32 "
+      "and never leave the device except to paper-api.alpaca.markets.</p>"
+      "<form method=post action=/api/alpaca/config>"
+      "<label>API key ID</label><input name=key autocomplete=off>"
+      "<label>API secret</label><input name=secret type=password autocomplete=off>"
+      "<label>AP password (to confirm)</label><input name=pin type=password>"
+      "<button type=submit>Save keys</button></form>";
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "text/html; charset=utf-8", html);
 }
 
 static uint32_t count_request() {
@@ -1104,20 +1087,16 @@ static void handleStatus() {
   j += "\"status\":\"" + json_escape(ota_status) + "\"";
   j += "},";
 
-  j += "\"futu\":{";
-  j += "\"enabled\":" + String(FUTU_ENABLE ? "true" : "false") + ",";
-  j += "\"bridge\":" + String(futu_bridge_alive() ? "true" : "false") + ",";
-  j += "\"state\":\"" + json_escape(String(futu_state)) + "\",";
-  j += "\"online\":" + String(futu.connected() ? "true" : "false") + ",";
-  j += "\"server_ver\":" + String((long)futu.serverVer()) + ",";
-  j += "\"conn_id\":" + String((unsigned long long)futu.connID()) + ",";
-  j += "\"user_id\":" + String((unsigned long long)futu.loginUserID()) + ",";
-  j += "\"acc_id\":" + String((unsigned long long)futu_acc_id) + ",";
-  j += "\"cash\":" + String(futu.funds.cash, 2) + ",";
-  j += "\"total_assets\":" + String(futu.funds.totalAssets, 2) + ",";
-  j += "\"market_val\":" + String(futu.funds.marketVal, 2) + ",";
-  j += "\"positions\":" + String((unsigned)futu.positions.size()) + ",";
-  j += "\"rtt_ms\":" + String(futu.rttMs()) + ",";
+  j += "\"alpaca\":{";
+  j += "\"provisioned\":" + String(alpaca.ready() ? "true" : "false") + ",";
+  j += "\"state\":\"" + json_escape(String(broker_state)) + "\",";
+  j += "\"http\":" + String(alpaca.lastHttp()) + ",";
+  j += "\"rtt_ms\":" + String(broker_rtt_ms) + ",";
+  j += "\"cash\":" + String(broker_acct.cash, 2) + ",";
+  j += "\"equity\":" + String(broker_acct.equity, 2) + ",";
+  j += "\"buying_power\":" + String(broker_acct.buying_power, 2) + ",";
+  j += "\"positions\":" + String((unsigned)broker_positions.size()) + ",";
+  j += "\"open_orders\":" + String((unsigned)broker_orders.size()) + ",";
   j += "\"trade_enabled\":" + String(trade_enabled ? "true" : "false") + ",";
   j += "\"signal\":\"" + json_escape(trade_signal_date) + "\",";
   j += "\"done\":\"" + json_escape(trade_signal_done) + "\",";
@@ -1165,13 +1144,16 @@ static void handleScan() {
 
 void setup() {
   Serial.begin(115200);
-  futu.setTextSink(futu_text_sink);
   delay(400);
   add_event("boot: reset=%s", reset_reason_text(esp_reset_reason()));
   load_credentials();
   trade_prefs.begin("trade", false);
   trade_enabled = trade_prefs.getBool("enabled", false);
   trade_signal_done = trade_prefs.getString("done", "");
+  alpaca_prefs.begin("alpaca", false);
+  alpaca_key = alpaca_prefs.getString("key", "");
+  alpaca_secret = alpaca_prefs.getString("secret", "");
+  alpaca.begin(alpaca_key, alpaca_secret);
 
   WiFi.persistent(false);
   WiFi.mode(WIFI_STA);
@@ -1190,7 +1172,9 @@ void setup() {
   server.on("/dashboard", handleDashboard);
   server.on("/dashboard.html", handleDashboard);
   server.on("/api/status", handleStatus);
-  server.on("/api/futu", handleFutu);
+  server.on("/api/alpaca", handleAlpaca);
+  server.on("/api/alpaca/config", HTTP_POST, handleAlpacaConfig);
+  server.on("/setup", handleSetup);
   server.on("/api/scan", handleScan);
   server.on("/picks.json", handlePicks);
   server.on("/kalman_union_perf.json", handlePerf);
@@ -1210,7 +1194,7 @@ void setup() {
 
 void loop() {
   server.handleClient();
-  futu_service_bridge();
+  bridge_service();
 
   wl_status_t status = WiFi.status();
   if (status == WL_CONNECTED) {
@@ -1242,7 +1226,7 @@ void loop() {
     next_fetch_at = millis() + (ok ? FETCH_INTERVAL_OK_MS : FETCH_INTERVAL_FAIL_MS);
   }
 
-  futu_task();
+  broker_task();
 
   if (millis() - last_report >= 10000) {
     last_report = millis();

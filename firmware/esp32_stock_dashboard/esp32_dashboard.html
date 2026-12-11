@@ -156,24 +156,33 @@
     </section>
 
     <section class="card" style="grid-column:span 12">
-      <h2>Futu SIMULATE trading</h2>
+      <h2>Alpaca paper trading</h2>
       <div class="kv" style="grid-template-columns:repeat(4,minmax(0,1fr))">
-        <div><span>USB relay</span><b id="futu-bridge">—</b></div>
-        <div><span>Link</span><b id="futu-state">—</b></div>
-        <div><span>Account</span><b id="futu-acc">—</b></div>
-        <div><span>RTT</span><b id="futu-rtt">—</b></div>
-        <div><span>Cash</span><b id="futu-cash">—</b></div>
-        <div><span>Total assets</span><b id="futu-assets">—</b></div>
-        <div><span>Market value</span><b id="futu-mv">—</b></div>
-        <div><span>Positions</span><b id="futu-pos">—</b></div>
-        <div><span>Signal date</span><b id="futu-signal">—</b></div>
-        <div><span>Applied</span><b id="futu-done">—</b></div>
-        <div><span>Trading enabled</span><b id="futu-enabled">—</b></div>
-        <div><span>Targets</span><b id="futu-targets">—</b></div>
+        <div><span>Provisioned</span><b id="alp-prov">—</b></div>
+        <div><span>State</span><b id="alp-state">—</b></div>
+        <div><span>RTT</span><b id="alp-rtt">—</b></div>
+        <div><span>HTTP</span><b id="alp-http">—</b></div>
+        <div><span>Equity</span><b id="alp-equity">—</b></div>
+        <div><span>Cash</span><b id="alp-cash">—</b></div>
+        <div><span>Buying power</span><b id="alp-bp">—</b></div>
+        <div><span>Positions</span><b id="alp-pos">—</b></div>
+        <div><span>Open orders</span><b id="alp-orders">—</b></div>
+        <div><span>Signal date</span><b id="alp-signal">—</b></div>
+        <div><span>Applied</span><b id="alp-done">—</b></div>
+        <div><span>Trading enabled</span><b id="alp-enabled">—</b></div>
       </div>
-      <div class="small" style="margin-top:8px" id="futu-plan">Last plan: —</div>
-      <div class="small" id="futu-err">—</div>
-      <div class="small" style="margin-top:6px">The ESP32 speaks the native Futu protocol over the USB serial relay; orders are SIMULATE only.</div>
+      <div class="small" style="margin-top:8px" id="alp-plan">Last plan: —</div>
+      <div class="small" id="alp-err">—</div>
+      <div style="margin-top:12px">
+        <div class="small">Paper keys live in NVS on the ESP32 and are sent only to paper-api.alpaca.markets. Enter them once.</div>
+        <form method="post" action="/api/alpaca/config" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px">
+          <input name="key" placeholder="API key ID (PK...)" autocomplete="off" style="padding:10px;border-radius:8px;border:1px solid #2a3a55;background:#0c1526;color:#eef3fb">
+          <input name="secret" type="password" placeholder="API secret" autocomplete="off" style="padding:10px;border-radius:8px;border:1px solid #2a3a55;background:#0c1526;color:#eef3fb">
+          <input name="pin" type="password" placeholder="AP password" style="padding:10px;border-radius:8px;border:1px solid #2a3a55;background:#0c1526;color:#eef3fb">
+          <button type="submit" style="grid-column:span 3;padding:11px;border:0;border-radius:8px;background:#2dd4bf;color:#06221d;font-weight:700">Save Alpaca keys</button>
+        </form>
+      </div>
+      <div class="small" style="margin-top:6px">The ESP32 calls Alpaca directly over Wi-Fi — no laptop, gateway or relay. Paper orders only.</div>
     </section>
 
     <section class="card n">
@@ -245,21 +254,21 @@
     txt("uptime",fmtUptime(d.uptime_s));
     txt("reset",d.reset_reason||"—"); txt("device-mac",d.mac||"—");
     txt("ota","build "+(o.current!==undefined?o.current:"—")+(o.remote?" → "+o.remote:"")+" · "+(o.status||"—"));
-    var ft=s.futu||{};
-    txt("futu-bridge",ft.bridge?"attached":"none");
-    txt("futu-state",ft.state||"—");
-    txt("futu-acc",(ft.acc_id!==undefined&&ft.acc_id)?String(ft.acc_id):"—");
-    txt("futu-rtt",(ft.rtt_ms!==undefined?ft.rtt_ms+" ms":"—"));
-    txt("futu-cash",fmtMoney(ft.cash));
-    txt("futu-assets",fmtMoney(ft.total_assets));
-    txt("futu-mv",fmtMoney(ft.market_val));
-    txt("futu-pos",ft.positions!==undefined?ft.positions:"—");
-    txt("futu-signal",ft.signal||"—");
-    txt("futu-done",ft.done||"not yet");
-    txt("futu-enabled",ft.trade_enabled?"yes":"no");
-    txt("futu-targets",ft.targets!==undefined?ft.targets:"—");
-    txt("futu-plan","Last plan: "+((ft.plan&&ft.plan.length)?ft.plan:"none"));
-    txt("futu-err",ft.trade_error?("Last error: "+ft.trade_error):"");
+    var al=s.alpaca||{};
+    txt("alp-prov",al.provisioned?"yes":"no");
+    txt("alp-state",al.state||"—");
+    txt("alp-rtt",(al.rtt_ms!==undefined?al.rtt_ms+" ms":"—"));
+    txt("alp-http",(al.http!==undefined?al.http:"—"));
+    txt("alp-equity",fmtMoney(al.equity));
+    txt("alp-cash",fmtMoney(al.cash));
+    txt("alp-bp",fmtMoney(al.buying_power));
+    txt("alp-pos",al.positions!==undefined?al.positions:"—");
+    txt("alp-orders",al.open_orders!==undefined?al.open_orders:"—");
+    txt("alp-signal",al.signal||"—");
+    txt("alp-done",al.done||"not yet");
+    txt("alp-enabled",al.trade_enabled?"yes":"no");
+    txt("alp-plan","Last plan: "+((al.plan&&al.plan.length)?al.plan:"none"));
+    txt("alp-err",al.trade_error?("Last error: "+al.trade_error):"");
     if(f.source){
       var src=(f.source==="live"?"Raw GitHub repo fetch":"Embedded fallback");
       src+=" · index "+(f.index?"ok":"stale")+" · picks "+(f.picks?"ok":"stale")+" · backtest "+(f.perf?"ok":"stale");
