@@ -12,10 +12,13 @@
 #include <Preferences.h>
 #include <esp_wpa2.h>
 #include <esp_system.h>
+#include <ctype.h>
+#include <time.h>
 
 #include "site_data.h"
 #include "eduroam_secret.h"
 #include "version.h"
+#include "futu_client.h"
 
 #ifndef EAP_PROVISIONED
 #define EAP_PROVISIONED 0
@@ -123,6 +126,567 @@ static void add_event(const char *fmt, ...) {
     event_len++;
   }
   Serial.println(buf);
+}
+
+static String json_escape(const String &in);
+
+// ---- Futu OpenD link -------------------------------------------------------
+// The ESP32 speaks the native Futu protocol over the CH343 serial link; the
+// host runs tools/futu_usb_proxy.py as a dumb relay to 127.0.0.1:11111.
+// SIMULATE only; no credentials are stored on the device.
+#define FUTU_ENABLE 1
+static FutuClient futu;
+static unsigned long futu_bridge_seen = 0;
+static unsigned long futu_next_connect = 0;
+static unsigned long futu_next_keepalive = 0;
+static unsigned long futu_next_poll = 0;
+static uint64_t futu_acc_id = 0;
+static bool futu_ever_online = false;
+static char futu_state[28] = "offline";
+
+static void trade_command(const String &cmd);
+
+static bool futu_bridge_alive() {
+  return futu_bridge_seen && (millis() - futu_bridge_seen) < 12000;
+}
+
+// The relay sends a periodic "ESP_BRIDGE" beacon on the serial line; seeing
+// it is what tells the firmware a host relay is attached.
+static char bridge_line[64];
+static size_t bridge_line_len = 0;
+static char bridge_last_nonce[16] = "";
+
+static void bridge_feed(char c) {
+  if (c == '\n' || c == '\r') {
+    bridge_line[bridge_line_len] = 0;
+    if (strncmp(bridge_line, "FT_CMD:", 7) == 0) {
+      // Framed as FT_CMD:<nonce>:<command>.  The relay retries until it sees
+      // FT_ACK:<nonce>, and the nonce makes retries idempotent.
+      char *p = bridge_line + 7;
+      char *colon = strchr(p, ':');
+      if (colon && (size_t)(colon - p) < sizeof(bridge_last_nonce)) {
+        *colon = 0;
+        if (strcmp(p, bridge_last_nonce) != 0) {
+          strncpy(bridge_last_nonce, p, sizeof(bridge_last_nonce) - 1);
+          Serial.printf("FT_ACK:%s\n", p);
+          trade_command(String(colon + 1));
+        }
+      }
+    } else if (strstr(bridge_line, "ESP_BRIDGE")) {
+      futu_bridge_seen = millis();
+    }
+    bridge_line_len = 0;
+  } else if (bridge_line_len < sizeof(bridge_line) - 1) {
+    bridge_line[bridge_line_len++] = c;
+  } else {
+    bridge_line_len = 0;
+  }
+}
+
+static void futu_text_sink(char c) { bridge_feed(c); }
+
+static void futu_service_bridge() {
+  while (Serial.available()) bridge_feed((char)Serial.read());
+}
+
+static bool futu_select_account() {
+  futu_acc_id = 0;
+  for (const FutuAcc &a : futu.accounts) {
+    if (a.trdEnv != FUTU_TRD_SIMULATE) continue;
+    for (int32_t m : a.markets) {
+      if (m == FUTU_MKT_US) {
+        futu_acc_id = a.accID;
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+// ---- weekly rebalance ------------------------------------------------------
+// Mirrors the host bridge: equal weight across the model's weekly picks,
+// whole shares, sell before buy, 2% cash buffer, 0.5% limit-price buffer.
+static Preferences trade_prefs;
+static bool trade_enabled = false;
+static String trade_signal_date;
+static String trade_valid_from;
+static String trade_valid_until;
+static bool trade_cash_week = false;
+static std::vector<String> trade_targets;
+static bool trade_have_picks = false;
+static String trade_signal_done;
+static String trade_last_plan;
+static String trade_last_error;
+static unsigned long trade_next_run = 0;
+static uint32_t trade_runs = 0;
+static uint32_t trade_orders = 0;
+
+static const double TRADE_CASH_BUFFER = 0.02;
+static const double TRADE_LIMIT_BPS = 50.0;
+
+static void trade_command(const String &cmd);
+
+// Whitespace-tolerant lookup of a JSON value start: after "key" and ':'.
+static int json_value_pos(const String &s, const char *key, int from = 0) {
+  String pat = String("\"") + key + "\"";
+  int p = s.indexOf(pat, from);
+  if (p < 0) return -1;
+  p += pat.length();
+  while (p < (int)s.length() && isspace((unsigned char)s[p])) p++;
+  if (p >= (int)s.length() || s[p] != ':') return -1;
+  p++;
+  while (p < (int)s.length() && isspace((unsigned char)s[p])) p++;
+  return p;
+}
+
+static String json_value_str(const String &s, const char *key, int from = 0) {
+  int p = json_value_pos(s, key, from);
+  if (p < 0 || s[p] != '"') return "";
+  int e = s.indexOf('"', p + 1);
+  if (e < 0) return "";
+  return s.substring(p + 1, e);
+}
+
+static bool json_value_bool(const String &s, const char *key) {
+  int p = json_value_pos(s, key);
+  return p >= 0 && s.substring(p, p + 4) == "true";
+}
+
+static void trade_parse_picks() {
+  trade_have_picks = false;
+  if (!live_picks_ok || live_picks.isEmpty()) return;
+  const String &s = live_picks;
+
+  trade_signal_date = json_value_str(s, "signal_date");
+  if (trade_signal_date.isEmpty()) return;
+  trade_valid_from = json_value_str(s, "valid_from");
+  trade_valid_until = json_value_str(s, "valid_until");
+  trade_cash_week = json_value_bool(s, "cash");
+
+  trade_targets.clear();
+  int pi = json_value_pos(s, "picks");
+  if (pi < 0 || s[pi] != '[') return;
+  int arr_end = s.indexOf(']', pi);
+  if (arr_end < 0) return;
+  int pos = pi;
+  while (true) {
+    int t = json_value_pos(s, "ticker", pos);
+    if (t < 0 || t > arr_end || s[t] != '"') break;
+    int e = s.indexOf('"', t + 1);
+    if (e < 0 || e > arr_end) break;
+    trade_targets.push_back(s.substring(t + 1, e));
+    pos = e + 1;
+  }
+  trade_have_picks = !trade_signal_date.isEmpty() &&
+                     (trade_cash_week || !trade_targets.empty());
+}
+
+// US/Eastern market hours, 09:35-15:50, Mon-Fri.
+static bool trade_market_open_now() {
+  time_t now = time(nullptr);
+  if (now < 1700000000) return false;  // NTP not synced yet
+  struct tm g;
+  gmtime_r(&now, &g);
+  if (g.tm_wday == 0 || g.tm_wday == 6) return false;
+
+  int month = g.tm_mon + 1;
+  int first_sun = 1 + (7 - ((g.tm_wday - (g.tm_mday - 1) % 7 + 7) % 7)) % 7;
+  bool dst = false;
+  if (month > 3 && month < 11) dst = true;
+  else if (month == 3) dst = g.tm_mday >= first_sun + 7;
+  else if (month == 11) dst = g.tm_mday < first_sun;
+
+  int et_minutes = (g.tm_hour * 60 + g.tm_min) - (dst ? 240 : 300);
+  if (et_minutes < 0) et_minutes += 1440;
+  return et_minutes >= 575 && et_minutes <= 950;
+}
+
+static String trade_today_et() {
+  time_t now = time(nullptr);
+  struct tm g;
+  gmtime_r(&now, &g);
+  int month = g.tm_mon + 1;
+  int first_sun = 1 + (7 - ((g.tm_wday - (g.tm_mday - 1) % 7 + 7) % 7)) % 7;
+  bool dst = false;
+  if (month > 3 && month < 11) dst = true;
+  else if (month == 3) dst = g.tm_mday >= first_sun + 7;
+  else if (month == 11) dst = g.tm_mday < first_sun;
+  time_t et = now + (dst ? -4 : -5) * 3600;
+  struct tm e;
+  gmtime_r(&et, &e);
+  char buf[12];
+  snprintf(buf, sizeof(buf), "%04d-%02d-%02d", e.tm_year + 1900, e.tm_mon + 1,
+           e.tm_mday);
+  return String(buf);
+}
+
+// Days since 1970-01-01 for a YYYY-MM-DD string (portable civil-date math).
+static long trade_date_days(const String &iso) {
+  if (iso.length() < 10) return -1;
+  int y = iso.substring(0, 4).toInt();
+  int m = iso.substring(5, 7).toInt();
+  int d = iso.substring(8, 10).toInt();
+  if (y < 1970 || m < 1 || m > 12 || d < 1 || d > 31) return -1;
+  y -= (m <= 2) ? 1 : 0;
+  const int era = (y >= 0 ? y : y - 399) / 400;
+  const unsigned yoe = (unsigned)(y - era * 400);
+  const unsigned doy =
+      (153u * (unsigned)(m + (m > 2 ? -3 : 9)) + 2u) / 5u + (unsigned)d - 1u;
+  const unsigned doe = yoe * 365u + yoe / 4u - yoe / 100u + doy;
+  return (long)era * 146097L + (long)doe - 719468L;
+}
+
+static bool trade_target_has(const String &ticker) {
+  for (const String &t : trade_targets) {
+    if (t == ticker) return true;
+  }
+  return false;
+}
+
+static double trade_round_price(double p) {
+  return p >= 1.0 ? round(p * 100.0) / 100.0 : round(p * 10000.0) / 10000.0;
+}
+
+static bool trade_any_live_order() {
+  for (const FutuOrderInfo &o : futu.orders) {
+    if (o.status == 1 || o.status == 2 || o.status == 5 || o.status == 10 ||
+        o.status == 12 || o.status == 13) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Reconcile the account toward the weekly target.  Safe to re-run: it does
+// nothing while an earlier order is still live, and stops once the portfolio
+// matches the target.
+static void trade_execute(bool force) {
+  trade_last_error = "";
+  trade_last_plan = "";
+  if (!futu.connected() || futu_acc_id == 0) {
+    trade_last_error = "futu offline";
+    return;
+  }
+  if (!trade_have_picks) {
+    trade_last_error = "no picks";
+    return;
+  }
+  if (!force && trade_signal_done == trade_signal_date) return;
+  if (!force && !trade_market_open_now()) return;
+  if (!force && !trade_valid_until.isEmpty()) {
+    String today = trade_today_et();
+    if (today > trade_valid_until) {
+      trade_last_error = "signal expired " + trade_valid_until;
+      return;
+    }
+  }
+  // Enter only in the first days of the signal's window; a late entry would
+  // hold a different period from the backtest.
+  if (!force && !trade_valid_from.isEmpty()) {
+    long today = trade_date_days(trade_today_et());
+    long start = trade_date_days(trade_valid_from);
+    if (start > 0 && today >= 0 && (today < start || today > start + 3)) {
+      trade_last_error = "outside entry window " + trade_valid_from;
+      return;
+    }
+  }
+  if (!trade_enabled && !force) {
+    trade_last_error = "trading disabled";
+    return;
+  }
+
+  if (!futu.getFunds(futu_acc_id, FUTU_MKT_US) ||
+      !futu.getPositions(futu_acc_id, FUTU_MKT_US) ||
+      !futu.getOrderList(futu_acc_id, FUTU_MKT_US)) {
+    trade_last_error = String("query: ") + futu.lastError();
+    return;
+  }
+  if (trade_any_live_order()) {
+    char b[64];
+    snprintf(b, sizeof(b), "waiting on %u live order(s)",
+             (unsigned)futu.orders.size());
+    trade_last_error = b;
+    return;
+  }
+
+  trade_runs++;
+  const double equity = futu.funds.totalAssets;
+  const size_t n = trade_targets.size();
+  double budget = (n && !trade_cash_week)
+                      ? equity * (1.0 - TRADE_CASH_BUFFER) / (double)n
+                      : 0.0;
+  String plan;
+  char buf[96];
+
+  // 1) sells: anything not in the target, or all positions on a cash week.
+  int sells_placed = 0;
+  for (const FutuPosition &p : futu.positions) {
+    if (p.qty <= 0) continue;
+    bool keep = !trade_cash_week && trade_target_has(String(p.code).substring(3));
+    if (keep) continue;
+    double px = trade_round_price(p.price * (1.0 - TRADE_LIMIT_BPS / 10000.0));
+    if (px <= 0) continue;
+    snprintf(buf, sizeof(buf), "SELL %s x%.0f @ %.2f", p.code, p.qty, px);
+    if (!trade_enabled) {
+      plan += String(buf) + " (dry) ; ";
+      continue;
+    }
+    FutuOrderAck ack;
+    String remark = String("kalman_") + trade_signal_date + "_SELL";
+    if (!futu.placeLimitOrder(futu_acc_id, FUTU_MKT_US, p.code, FUTU_SIDE_SELL,
+                              p.qty, px, remark.c_str(), &ack)) {
+      trade_last_error = String("sell ") + p.code + ": " + futu.lastError();
+      plan += String(buf) + " FAILED ; ";
+    } else {
+      trade_orders++;
+      sells_placed++;
+      plan += String(buf) + " ok ; ";
+    }
+  }
+
+  // Give the sells time to fill before sizing buys from cash.  This blocks
+  // the loop for up to ~30s, but it only happens on a rebalance.
+  if (trade_enabled && sells_placed > 0) {
+    for (int i = 0; i < 15; i++) {
+      delay(2000);
+      futu.getPositions(futu_acc_id, FUTU_MKT_US);
+      futu.getOrderList(futu_acc_id, FUTU_MKT_US);
+      if (!trade_any_live_order()) break;
+    }
+    futu.getFunds(futu_acc_id, FUTU_MKT_US);
+    futu.getPositions(futu_acc_id, FUTU_MKT_US);
+    budget = (n && !trade_cash_week)
+                 ? futu.funds.totalAssets * (1.0 - TRADE_CASH_BUFFER) / (double)n
+                 : 0.0;
+  }
+
+  // 2) buys: top up every target to its equal-weight budget.
+  if (!trade_cash_week && budget > 0) {
+    for (const String &t : trade_targets) {
+      String code = String("US.") + t;
+      double held = 0;
+      for (const FutuPosition &p : futu.positions) {
+        if (String(p.code) == code) held = p.qty;
+      }
+      double px = 0, prev = 0;
+      bool suspended = false;
+      if (!futu.getSnapshot(t.c_str(), &px, &prev, &suspended) || px <= 0) {
+        plan += String("quote ") + t + " failed ; ";
+        continue;
+      }
+      if (suspended) {
+        plan += String("skip ") + t + " suspended ; ";
+        continue;
+      }
+      double want_qty = floor(budget / px);
+      double delta = want_qty - held;
+      if (delta < 1.0) continue;
+      double limit = trade_round_price(px * (1.0 + TRADE_LIMIT_BPS / 10000.0));
+      snprintf(buf, sizeof(buf), "BUY %s x%.0f @ %.2f", t.c_str(), delta, limit);
+      if (!trade_enabled) {
+        plan += String(buf) + " (dry) ; ";
+        continue;
+      }
+      FutuOrderAck ack;
+      String remark = String("kalman_") + trade_signal_date + "_BUY";
+      if (!futu.placeLimitOrder(futu_acc_id, FUTU_MKT_US, code.c_str(),
+                                FUTU_SIDE_BUY, delta, limit, remark.c_str(),
+                                &ack)) {
+        trade_last_error = String("buy ") + t + ": " + futu.lastError();
+        plan += String(buf) + " FAILED ; ";
+      } else {
+        trade_orders++;
+        plan += String(buf) + " ok ; ";
+      }
+    }
+  }
+
+  trade_last_plan = plan;
+  if (plan.isEmpty()) {
+    // Already at target: remember this signal.
+    trade_signal_done = trade_signal_date;
+    trade_prefs.putString("done", trade_signal_done);
+    add_event("trade: %s at target (%.0f USD)", trade_signal_date.c_str(), equity);
+  } else {
+    add_event("trade plan: %s", plan.c_str());
+  }
+}
+
+static void trade_selftest() {
+  if (!futu.connected() || futu_acc_id == 0) {
+    add_event("selftest: futu offline");
+    return;
+  }
+  FutuOrderAck ack;
+  if (!futu.placeLimitOrder(futu_acc_id, FUTU_MKT_US, "US.AAPL",
+                            FUTU_SIDE_BUY, 1, 1.00, "kalman_selftest", &ack)) {
+    add_event("selftest order failed: %s", futu.lastError());
+    return;
+  }
+  add_event("selftest order ok id=%llu", (unsigned long long)ack.orderID);
+  delay(1500);
+  if (futu.cancelOrder(futu_acc_id, FUTU_MKT_US, ack.orderID)) {
+    add_event("selftest cancel ok");
+  } else {
+    add_event("selftest cancel failed: %s", futu.lastError());
+  }
+}
+
+static void trade_command(const String &cmd) {
+  if (cmd == "ENABLE") {
+    trade_enabled = true;
+    trade_prefs.putBool("enabled", true);
+    add_event("trade: enabled");
+  } else if (cmd == "DISABLE") {
+    trade_enabled = false;
+    trade_prefs.putBool("enabled", false);
+    add_event("trade: disabled");
+  } else if (cmd == "RUN") {
+    add_event("trade: manual run");
+    trade_execute(true);
+    add_event("trade: result err='%s' plan='%s'", trade_last_error.c_str(),
+              trade_last_plan.c_str());
+  } else if (cmd == "SELFTEST") {
+    trade_selftest();
+  } else if (cmd == "STATUS") {
+    add_event("trade: %s done=%s enabled=%d orders=%u runs=%u err=%s",
+              trade_signal_date.c_str(), trade_signal_done.c_str(),
+              trade_enabled ? 1 : 0, (unsigned)trade_orders,
+              (unsigned)trade_runs, trade_last_error.c_str());
+  } else {
+    add_event("trade: unknown command '%s'", cmd.c_str());
+  }
+}
+
+static void trade_task() {
+  if (!futu.connected() || futu_acc_id == 0) return;
+  if ((long)(millis() - trade_next_run) < 0) return;
+  if (!trade_enabled) return;
+  if (trade_signal_done == trade_signal_date) return;
+  trade_execute(false);
+  // Retry quickly when healthy; back off after an error to avoid order spam.
+  trade_next_run = millis() + (trade_last_error.isEmpty() ? 30000 : 300000);
+}
+
+static void futu_task() {
+#if FUTU_ENABLE
+  if (!futu_bridge_alive()) {
+    if (futu.connected()) {
+      futu.end();
+      strcpy(futu_state, "bridge lost");
+      add_event("futu: relay lost");
+    }
+    return;
+  }
+  if (!futu.connected()) {
+    if ((long)(millis() - futu_next_connect) < 0) return;
+    futu_next_connect = millis() + 15000;
+    strcpy(futu_state, "connecting");
+    futu.begin(&Serial, "esp32-stock");
+    if (!futu.initConnect()) {
+      strcpy(futu_state, "init failed");
+      add_event("futu init: %s", futu.lastError());
+      return;
+    }
+    if (!futu.getAccList()) {
+      strcpy(futu_state, "account query failed");
+      add_event("futu accounts: %s", futu.lastError());
+      futu.end();
+      return;
+    }
+    if (!futu_select_account()) {
+      strcpy(futu_state, "no US simulate account");
+      add_event("futu: no US simulate account (%u accounts)",
+                (unsigned)futu.accounts.size());
+      futu.end();
+      return;
+    }
+    if (!futu.getFunds(futu_acc_id, FUTU_MKT_US)) {
+      strcpy(futu_state, "funds query failed");
+      add_event("futu funds: %s", futu.lastError());
+      futu.end();
+      return;
+    }
+    futu.getPositions(futu_acc_id, FUTU_MKT_US);
+    strcpy(futu_state, "online");
+    futu_ever_online = true;
+    add_event("futu online: conn=%llu user=%llu acc=%llu cash=%.0f",
+              (unsigned long long)futu.connID(),
+              (unsigned long long)futu.loginUserID(),
+              (unsigned long long)futu_acc_id, futu.funds.cash);
+    futu_next_keepalive = millis() + 5000;
+    futu_next_poll = millis() + 60000;
+    return;
+  }
+
+  if ((long)(millis() - futu_next_keepalive) >= 0) {
+    futu_next_keepalive = millis() + 5000;
+    if (futu.keepAlive()) {
+      // A successful request also proves the relay is alive, even if beacons
+      // were missed while the main loop was blocked on TLS.
+      futu_bridge_seen = millis();
+    } else {
+      add_event("futu keepalive failed: %s", futu.lastError());
+      futu.end();
+      strcpy(futu_state, "keepalive failed");
+      futu_next_connect = millis() + 15000;
+      return;
+    }
+  }
+
+  if ((long)(millis() - futu_next_poll) >= 0) {
+    futu_next_poll = millis() + 60000;
+    futu.getFunds(futu_acc_id, FUTU_MKT_US);
+    futu.getPositions(futu_acc_id, FUTU_MKT_US);
+  }
+
+  trade_task();
+#endif
+}
+
+static void handleFutu() {
+  count_request();
+  String j;
+  j.reserve(700);
+  j = "{\"enabled\":";
+  j += FUTU_ENABLE ? "true" : "false";
+  j += ",\"bridge\":";
+  j += futu_bridge_alive() ? "true" : "false";
+  j += ",\"state\":\"" + json_escape(String(futu_state)) + "\"";
+  j += ",\"online\":" + String(futu.connected() ? "true" : "false");
+  j += ",\"server_ver\":" + String((long)futu.serverVer());
+  j += ",\"conn_id\":" + String((unsigned long long)futu.connID());
+  j += ",\"user_id\":" + String((unsigned long long)futu.loginUserID());
+  j += ",\"acc_id\":" + String((unsigned long long)futu_acc_id);
+  j += ",\"cash\":" + String(futu.funds.cash, 2);
+  j += ",\"total_assets\":" + String(futu.funds.totalAssets, 2);
+  j += ",\"market_val\":" + String(futu.funds.marketVal, 2);
+  j += ",\"rtt_ms\":" + String(futu.rttMs());
+  j += ",\"ret\":" + String((long)futu.retType());
+  j += ",\"msg\":\"" + json_escape(futu.retMsg()) + "\"";
+  j += ",\"trade\":{\"enabled\":";
+  j += trade_enabled ? "true" : "false";
+  j += ",\"signal\":\"" + json_escape(trade_signal_date) + "\"";
+  j += ",\"done\":\"" + json_escape(trade_signal_done) + "\"";
+  j += ",\"cash_week\":" + String(trade_cash_week ? "true" : "false");
+  j += ",\"targets\":" + String((unsigned)trade_targets.size());
+  j += ",\"runs\":" + String((unsigned long)trade_runs);
+  j += ",\"orders\":" + String((unsigned long)trade_orders);
+  j += ",\"plan\":\"" + json_escape(trade_last_plan) + "\"";
+  j += ",\"error\":\"" + json_escape(trade_last_error) + "\"}";
+  j += ",\"positions\":[";
+  for (size_t i = 0; i < futu.positions.size(); i++) {
+    const FutuPosition &p = futu.positions[i];
+    if (i) j += ",";
+    j += "{\"code\":\"" + json_escape(String(p.code)) + "\"";
+    j += ",\"qty\":" + String(p.qty, 2);
+    j += ",\"price\":" + String(p.price, 3);
+    j += ",\"val\":" + String(p.val, 2);
+    j += ",\"pl\":" + String(p.plVal, 2) + "}";
+  }
+  j += "]}";
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json; charset=utf-8", j);
 }
 
 static uint32_t count_request() {
@@ -333,6 +897,7 @@ static bool fetch_live_site() {
   live_picks_ok = fetch_text(base + "/picks.json" + stamp, tmp, code_picks);
   if (live_picks_ok) {
     live_picks = tmp;
+    trade_parse_picks();
   }
 
   live_perf_ok = fetch_text(base + "/kalman_union_perf.json" + stamp, tmp, code_perf);
@@ -539,6 +1104,28 @@ static void handleStatus() {
   j += "\"status\":\"" + json_escape(ota_status) + "\"";
   j += "},";
 
+  j += "\"futu\":{";
+  j += "\"enabled\":" + String(FUTU_ENABLE ? "true" : "false") + ",";
+  j += "\"bridge\":" + String(futu_bridge_alive() ? "true" : "false") + ",";
+  j += "\"state\":\"" + json_escape(String(futu_state)) + "\",";
+  j += "\"online\":" + String(futu.connected() ? "true" : "false") + ",";
+  j += "\"server_ver\":" + String((long)futu.serverVer()) + ",";
+  j += "\"conn_id\":" + String((unsigned long long)futu.connID()) + ",";
+  j += "\"user_id\":" + String((unsigned long long)futu.loginUserID()) + ",";
+  j += "\"acc_id\":" + String((unsigned long long)futu_acc_id) + ",";
+  j += "\"cash\":" + String(futu.funds.cash, 2) + ",";
+  j += "\"total_assets\":" + String(futu.funds.totalAssets, 2) + ",";
+  j += "\"market_val\":" + String(futu.funds.marketVal, 2) + ",";
+  j += "\"positions\":" + String((unsigned)futu.positions.size()) + ",";
+  j += "\"rtt_ms\":" + String(futu.rttMs()) + ",";
+  j += "\"trade_enabled\":" + String(trade_enabled ? "true" : "false") + ",";
+  j += "\"signal\":\"" + json_escape(trade_signal_date) + "\",";
+  j += "\"done\":\"" + json_escape(trade_signal_done) + "\",";
+  j += "\"targets\":" + String((unsigned)trade_targets.size()) + ",";
+  j += "\"plan\":\"" + json_escape(trade_last_plan) + "\",";
+  j += "\"trade_error\":\"" + json_escape(trade_last_error) + "\"";
+  j += "},";
+
   j += "\"events\":[";
   uint8_t start = event_len < EVENT_COUNT ? 0 : event_head;
   for (uint8_t k = 0; k < event_len; k++) {
@@ -578,9 +1165,13 @@ static void handleScan() {
 
 void setup() {
   Serial.begin(115200);
+  futu.setTextSink(futu_text_sink);
   delay(400);
   add_event("boot: reset=%s", reset_reason_text(esp_reset_reason()));
   load_credentials();
+  trade_prefs.begin("trade", false);
+  trade_enabled = trade_prefs.getBool("enabled", false);
+  trade_signal_done = trade_prefs.getString("done", "");
 
   WiFi.persistent(false);
   WiFi.mode(WIFI_STA);
@@ -599,6 +1190,7 @@ void setup() {
   server.on("/dashboard", handleDashboard);
   server.on("/dashboard.html", handleDashboard);
   server.on("/api/status", handleStatus);
+  server.on("/api/futu", handleFutu);
   server.on("/api/scan", handleScan);
   server.on("/picks.json", handlePicks);
   server.on("/kalman_union_perf.json", handlePerf);
@@ -618,6 +1210,7 @@ void setup() {
 
 void loop() {
   server.handleClient();
+  futu_service_bridge();
 
   wl_status_t status = WiFi.status();
   if (status == WL_CONNECTED) {
@@ -626,6 +1219,7 @@ void loop() {
       connect_count++;
       connected_since = millis();
       next_fetch_at = 0;
+      configTime(0, 0, "pool.ntp.org", "time.cloudflare.com");
       add_event("connected %s %s",
                 WiFi.SSID().c_str(), WiFi.localIP().toString().c_str());
     }
@@ -647,6 +1241,8 @@ void loop() {
     bool ok = fetch_live_site();
     next_fetch_at = millis() + (ok ? FETCH_INTERVAL_OK_MS : FETCH_INTERVAL_FAIL_MS);
   }
+
+  futu_task();
 
   if (millis() - last_report >= 10000) {
     last_report = millis();

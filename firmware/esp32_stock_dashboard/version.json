@@ -1,7 +1,7 @@
 {
-  "build": 2026121102,
-  "version": "2026.12.11.2",
+  "build": 2026121103,
+  "version": "2026.12.11.3",
   "url": "https://raw.githubusercontent.com/helloWorld20484096/sp500-kalman-demo/master/firmware/esp32_stock_dashboard/build/StockSite.bin",
-  "md5": "102b5aa3e32d62cea43e570bbc057459",
-  "size": 1147808
+  "md5": "2226c9e7f7b0e8e59e6e9a64745f847a",
+  "size": 1179760
 }

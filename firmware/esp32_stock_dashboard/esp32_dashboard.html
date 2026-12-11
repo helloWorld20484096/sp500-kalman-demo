@@ -155,6 +155,27 @@
       <div class="small" style="margin-top:6px">The ESP32 fetches the raw GitHub repo every 6 hours; network status and this card are live.</div>
     </section>
 
+    <section class="card" style="grid-column:span 12">
+      <h2>Futu SIMULATE trading</h2>
+      <div class="kv" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+        <div><span>USB relay</span><b id="futu-bridge">—</b></div>
+        <div><span>Link</span><b id="futu-state">—</b></div>
+        <div><span>Account</span><b id="futu-acc">—</b></div>
+        <div><span>RTT</span><b id="futu-rtt">—</b></div>
+        <div><span>Cash</span><b id="futu-cash">—</b></div>
+        <div><span>Total assets</span><b id="futu-assets">—</b></div>
+        <div><span>Market value</span><b id="futu-mv">—</b></div>
+        <div><span>Positions</span><b id="futu-pos">—</b></div>
+        <div><span>Signal date</span><b id="futu-signal">—</b></div>
+        <div><span>Applied</span><b id="futu-done">—</b></div>
+        <div><span>Trading enabled</span><b id="futu-enabled">—</b></div>
+        <div><span>Targets</span><b id="futu-targets">—</b></div>
+      </div>
+      <div class="small" style="margin-top:8px" id="futu-plan">Last plan: —</div>
+      <div class="small" id="futu-err">—</div>
+      <div class="small" style="margin-top:6px">The ESP32 speaks the native Futu protocol over the USB serial relay; orders are SIMULATE only.</div>
+    </section>
+
     <section class="card n">
       <h2>Nearby Wi-Fi</h2>
       <div class="small" id="scan-note">Boot scan: see eduroam/HKU badges. Press “Scan Wi-Fi” for a live list.</div>
@@ -188,6 +209,7 @@
   function fmtUptime(s){s=Math.max(0,Math.floor(s||0)); var d=Math.floor(s/86400); s%=86400; var h=Math.floor(s/3600); s%=3600; var m=Math.floor(s/60); var sec=s%60;
     return (d?d+"d ":"")+(h?h+"h ":"")+(m?m+"m ":"")+sec+"s";}
   function fmtPct(v){if(v===null||v===undefined||isNaN(v))return "—"; return (Number(v)*100).toFixed(2)+"%";}
+  function fmtMoney(v){if(v===null||v===undefined||isNaN(v))return "—"; return "$"+Number(v).toLocaleString(undefined,{maximumFractionDigits:0});}
   function statusText(c){return ({0:"idle",1:"no SSID",2:"scan done",3:"connected",4:"connect failed",5:"connection lost",6:"disconnected",7:"radio off"}[c]||("status "+c));}
   function quality(r){if(!r||r>=0)return ["—",0]; if(r>=-50)return ["excellent",100]; if(r>=-60)return ["good",80]; if(r>=-70)return ["fair",60]; if(r>=-80)return ["weak",35]; if(r>=-90)return ["very weak",15]; return ["unusable",5];}
   function setBadge(id,state,label){var e=$(id); if(!e)return; e.className="badge "+(state||""); e.textContent=label;}
@@ -223,6 +245,21 @@
     txt("uptime",fmtUptime(d.uptime_s));
     txt("reset",d.reset_reason||"—"); txt("device-mac",d.mac||"—");
     txt("ota","build "+(o.current!==undefined?o.current:"—")+(o.remote?" → "+o.remote:"")+" · "+(o.status||"—"));
+    var ft=s.futu||{};
+    txt("futu-bridge",ft.bridge?"attached":"none");
+    txt("futu-state",ft.state||"—");
+    txt("futu-acc",(ft.acc_id!==undefined&&ft.acc_id)?String(ft.acc_id):"—");
+    txt("futu-rtt",(ft.rtt_ms!==undefined?ft.rtt_ms+" ms":"—"));
+    txt("futu-cash",fmtMoney(ft.cash));
+    txt("futu-assets",fmtMoney(ft.total_assets));
+    txt("futu-mv",fmtMoney(ft.market_val));
+    txt("futu-pos",ft.positions!==undefined?ft.positions:"—");
+    txt("futu-signal",ft.signal||"—");
+    txt("futu-done",ft.done||"not yet");
+    txt("futu-enabled",ft.trade_enabled?"yes":"no");
+    txt("futu-targets",ft.targets!==undefined?ft.targets:"—");
+    txt("futu-plan","Last plan: "+((ft.plan&&ft.plan.length)?ft.plan:"none"));
+    txt("futu-err",ft.trade_error?("Last error: "+ft.trade_error):"");
     if(f.source){
       var src=(f.source==="live"?"Raw GitHub repo fetch":"Embedded fallback");
       src+=" · index "+(f.index?"ok":"stale")+" · picks "+(f.picks?"ok":"stale")+" · backtest "+(f.perf?"ok":"stale");

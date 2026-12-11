@@ -22,6 +22,57 @@ OTA-update its own firmware from the repository.
   provisioning build writes them once; the public OTA binary contains only
   placeholders and reads NVS. Never commit the real credentials or a binary
   built with them.
+- **Futu SIMULATE trading**: the ESP32 speaks the native Futu OpenD protocol
+  (protobuf + 44-byte `FT` framing, SHA-1 body hash) over the CH343 USB serial
+  link. A host relay (`tools/futu_usb_proxy.py`) is a dumb byte pipe to
+  `127.0.0.1:11111`. No Futu SDK or OpenD runs on the device, and no Futu
+  credentials are stored on it.
+
+## Futu SIMULATE trading
+
+The trading client is in `StockSite/futu_client.{h,cpp}` (protocol) and the
+weekly rebalance lives in `StockSite.ino` (`trade_*`). It mirrors the host
+bridge: equal weight across the weekly picks, whole shares, sell before buy,
+2% cash buffer, 0.5% limit-price buffer, DAY limit orders, US market hours.
+
+Start the relay (it also prints the ESP32 log lines):
+
+```bash
+python3 tools/futu_usb_proxy.py --port /dev/ttyACM0
+```
+
+To keep it running at login, install it as a user service:
+
+```bash
+mkdir -p ~/.config/systemd/user
+# unit body: ExecStart=<repo>/.venv/bin/python <repo>/firmware/.../tools/futu_usb_proxy.py --port /dev/ttyACM0
+systemctl --user daemon-reload
+systemctl --user enable --now futu-usb-relay.service
+```
+
+Commands are sent over the local serial link, not the network:
+
+```bash
+# one-shot status / order-path self-test (BUY 1 AAPL @ $1.00, then cancel)
+python3 tools/futu_usb_proxy.py --cmd STATUS --cmd SELFTEST
+
+# turn weekly rebalancing on/off (persisted in NVS)
+python3 tools/futu_usb_proxy.py --cmd ENABLE
+python3 tools/futu_usb_proxy.py --cmd DISABLE
+
+# force one reconciliation now (dry-run plan when trading is disabled)
+python3 tools/futu_usb_proxy.py --cmd RUN
+```
+
+Safety properties:
+
+- `TrdEnv` is hard-coded to SIMULATE (0); there is no real-money path.
+- The relay only exists while the host runs the script; without its heartbeat
+  the firmware marks the link down and stops trading.
+- A rebalance does nothing while any earlier order is still live, and marks a
+  signal done only when the portfolio matches the equal-weight target.
+- Stale signals are refused outside `valid_from`..`valid_until`.
+- `/api/status` and `/api/futu` expose link, account, positions and plan.
 
 ## Endpoints
 
