@@ -80,7 +80,13 @@ def _complete_week_ends(dates, today=None) -> list[pd.Timestamp]:
     return complete
 
 
-def _score_day(day: pd.DataFrame, state, n: int) -> pd.DataFrame:
+def _score_day(day: pd.DataFrame, state, n: int) -> tuple[pd.DataFrame, bool]:
+    """Score one cross-section and flag the all-cash signal.
+
+    The model ranks by mu / sigma^2, so a positive mu anywhere implies a
+    positive top score.  The signal is cash only when every stock's predicted
+    weekly return is non-positive (or the cross-section is empty).
+    """
     day = day.copy()
     for c in MODEL_FEATURES:
         day[c] = day[c].fillna(0.5)
@@ -88,17 +94,22 @@ def _score_day(day: pd.DataFrame, state, n: int) -> pd.DataFrame:
     mu = X @ state.beta
     Pt = state.P + state.q * np.eye(state.P.shape[0])
     var = np.maximum(np.einsum("ij,jk,ik->i", X, Pt, X) + state.r, 1e-8)
+    day["mu"] = mu
     day["score"] = mu / var
     day["score_pct"] = day["score"].rank(pct=True) * 100
-    return day.sort_values("score", ascending=False).head(n)
+    finite = mu[np.isfinite(mu)]
+    cash = bool(finite.size == 0 or finite.max() <= 0)
+    return day.sort_values("score", ascending=False).head(n), cash
 
 
 def latest_snapshot(n: int = 5):
-    """Return (latest data date, locked weekly date, latest picks, locked picks).
+    """Return (latest data date, locked weekly date, latest picks, locked picks,
+    latest cash flag, locked cash flag).
 
     The page ranking is recomputed on the latest daily features, so it can
     change every trading day. The execution bridge trades the portfolio
-    locked at the last completed week's close.
+    locked at the last completed week's close.  When the cash flag is true,
+    the model holds no stocks for that horizon and earns 0%.
     """
     lab, adj, dates = weekly_panel()
     feats = pd.read_parquet(FEATURES)
@@ -113,8 +124,8 @@ def latest_snapshot(n: int = 5):
     except StopIteration as exc:
         raise RuntimeError("no completed week has a feature row") from exc
 
-    latest_day = _score_day(feats[feats["date"] == as_of], state, n)
-    locked_day = _score_day(feats[feats["date"] == locked], state, n)
+    latest_day, latest_cash = _score_day(feats[feats["date"] == as_of], state, n)
+    locked_day, locked_cash = _score_day(feats[feats["date"] == locked], state, n)
 
     sp = pd.read_csv(config.SP500_CSV, usecols=["Symbol", "Security", "GICS Sector"])
     sp["ticker"] = sp["Symbol"].str.replace(".", "-", regex=False)
@@ -142,6 +153,8 @@ def latest_snapshot(n: int = 5):
                 "name": nmap.get(t, t),
                 "sector": smap.get(t) or latest_sector.get(t) or "—",
                 "score_pct": round(float(row["score_pct"]), 1),
+                "pred_ret": round(float(row["mu"]), 6)
+                if np.isfinite(float(row["mu"])) else None,
                 "close": round(float(prices.get(t, np.nan)), 2)
                 if pd.notna(prices.get(t, np.nan)) else None,
             })
@@ -152,13 +165,30 @@ def latest_snapshot(n: int = 5):
         str(locked.date()),
         enrich(latest_day),
         enrich(locked_day),
+        latest_cash,
+        locked_cash,
     )
 
 
-def latest_picks(n: int = 5):
-    """Back-compat trading wrapper: (locked weekly date, locked picks)."""
+def latest_signal(n: int = 5) -> tuple[str, list[dict], bool]:
+    """Trading signal: (locked weekly date, locked picks, cash flag).
 
-    _, locked, _, locked_picks = latest_snapshot(n)
+    The picks list is empty when the cash flag is true, so callers that
+    trade the output cannot accidentally buy a negative-expected-return
+    name during an all-cash week.
+    """
+
+    _, locked, _, locked_picks, _, locked_cash = latest_snapshot(n)
+    return locked, ([] if locked_cash else locked_picks), locked_cash
+
+
+def latest_picks(n: int = 5):
+    """Back-compat trading wrapper: (locked weekly date, locked picks).
+
+    Returns an empty list when the model signal is cash.
+    """
+
+    locked, locked_picks, _ = latest_signal(n)
     return locked, locked_picks
 
 
@@ -174,6 +204,8 @@ def render(
     locked_str: str,
     picks: list[dict],
     locked_picks: list[dict],
+    latest_cash: bool = False,
+    locked_cash: bool = False,
 ) -> str:
     signal = datetime.strptime(locked_str, "%Y-%m-%d").date()
     valid_from = _next_weekday(signal)
@@ -189,7 +221,35 @@ def render(
           <td class="score"><span class="bar" style="--w:{p['score_pct']}%"></span>{p['score_pct']:.1f}<small>百分位</small></td>
           <td class="price">{('US$%.2f' % p['close']) if p['close'] is not None else '—'}</td>
         </tr>""" for p in picks)
-    top = picks[0] if picks else {"ticker": "—", "name": "—", "score_pct": 0, "close": None, "sector": "—"}
+    top = (locked_picks[0] if locked_picks
+           else {"ticker": "—", "name": "—", "score_pct": 0, "close": None, "sector": "—"})
+    if locked_cash:
+        top = {"ticker": "CASH", "name": "全倉現金（本週無正預測回報股票）",
+               "score_pct": 0, "close": None, "sector": "現金"}
+        top_kicker = "本週模型持倉"
+        top_badges = ('<span class="badge cash">全倉現金</span>'
+                      '<span class="badge">預測回報 ≤ 0</span>'
+                      '<span class="badge">現金回報 0%</span>')
+        top_caption = ("本週所有股票預測回報 ≤ 0；按模型規則持 100% 現金，"
+                       "現金回報為 0%。")
+        signal_html = ('<div class="status cash">本週交易訊號：全倉現金'
+                       '（無正預測回報股票，現金回報 0%）</div>')
+    else:
+        top_kicker = "本週模型持倉"
+        top_badges = (f'<span class="badge hot">排名 #1</span>'
+                      f'<span class="badge">最新收市價 {("US$%.2f" % top["close"]) if top.get("close") is not None else "—"}</span>'
+                      f'<span class="badge">風險調整分數百分位 {top["score_pct"]:.1f}</span>')
+        top_caption = "按 μ/σ²（預測回報 ÷ 預測方差）的橫截面百分位（100 = 最高）"
+        signal_html = (f'<div class="status ok">本週交易訊號：#1 {top["ticker"]}'
+                       '（全倉，持有 5 個交易日）</div>')
+    if latest_cash:
+        ranking_note = ("今日全部股票預測回報 ≤ 0；按現金規則，模型今日不會持貨。"
+                        "下表只列相對排名（百分位越接近 100 代表相對越強）。")
+        if not locked_cash:
+            ranking_note += "本週交易訊號仍以上方每週鎖定組合為準。"
+    else:
+        ranking_note = ("按 μ/σ² 分數由高至低排列；百分位越接近 100，代表風險調整後相對越強。"
+                        "此表每日以最新收市數據重新評分，只供參考。")
     perf_html = ""
     if perf:
         perf_html = (f"<div class='perf'><div><b>{perf['cagr']*100:.1f}%</b><span>CAGR（探索性回測）</span></div>"
@@ -201,7 +261,8 @@ def render(
             "signal_date": locked_str,
             "valid_from": valid_from.isoformat(),
             "valid_until": valid_until.isoformat(),
-            "picks": locked_picks,
+            "cash": locked_cash,
+            "picks": [] if locked_cash else locked_picks,
         },
         ensure_ascii=False,
     ).replace("</", "<\\/")
@@ -211,11 +272,22 @@ def render(
         "__LOCKED_JSON__": locked_payload,
         "__GENERATED__": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "__ROWS__": rows,
+        "__TOP_KICKER__": top_kicker,
         "__TOP_TICKER__": top["ticker"],
         "__TOP_NAME__": top["name"],
         "__TOP_SCORE__": f"{top['score_pct']:.1f}",
         "__TOP_PRICE__": f"US${top['close']:.2f}" if top.get("close") is not None else "—",
         "__TOP_SECTOR__": top.get("sector", "—"),
+        "__TOP_BADGES__": top_badges,
+        "__TOP_SCORE_CAPTION__": top_caption,
+        "__SIGNAL_HTML__": signal_html,
+        "__SHARE_LABEL__": "分享本週訊號（現金）" if locked_cash else "分享最新名單",
+        "__RANKING_NOTE__": ranking_note,
+        "__WEEKS__": str(int(perf.get("weeks", 0))) if perf else "—",
+        "__CASH_WEEKS__": str(int(perf.get("cash_weeks", 0))) if perf else "—",
+        "__HOLDOUT_CASH_WEEKS__": str(int(perf.get("holdout_cash_weeks", 0)))
+        if perf else "—",
+        "__MAX_DD_TEXT__": f"{abs(float(perf['max_dd']))*100:.0f}%" if perf else "—",
         "__PERF__": perf_html,
     }
     for k, v in repl.items():
@@ -228,11 +300,15 @@ def picks_payload(
     locked_str: str,
     picks: list[dict],
     locked_picks: list[dict],
+    latest_cash: bool = False,
+    locked_cash: bool = False,
 ) -> dict:
     """Machine-readable signal for the execution bridge and other tools.
 
     ``picks`` is the locked weekly portfolio the bridge trades; the daily
-    page ranking is exported separately as ``latest_ranking``.
+    page ranking is exported separately as ``latest_ranking``.  When
+    ``cash`` is true the locked portfolio is empty and the model holds cash
+    for the week (cash returns 0%).
     """
 
     signal = datetime.strptime(locked_str, "%Y-%m-%d").date()
@@ -244,22 +320,30 @@ def picks_payload(
         "valid_until": valid_until.isoformat(),
         "data_as_of": as_of_str,
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "picks": locked_picks,
+        "cash": locked_cash,
+        "cash_rule": "if no stock has a positive predicted return (mu > 0), "
+                     "hold 100% cash for the week; cash returns 0%",
+        "picks": [] if locked_cash else locked_picks,
+        "latest_cash": latest_cash,
         "latest_ranking": picks,
         "latest_ranking_as_of": as_of_str,
     }
 
 
 def main():
-    as_of, locked, picks, locked_picks = latest_snapshot(5)
+    as_of, locked, picks, locked_picks, latest_cash, locked_cash = latest_snapshot(5)
     SITE.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(render(as_of, locked, picks, locked_picks), encoding="utf-8")
+    OUT.write_text(render(as_of, locked, picks, locked_picks,
+                          latest_cash, locked_cash), encoding="utf-8")
     PICKS_JSON.write_text(
-        json.dumps(picks_payload(as_of, locked, picks, locked_picks), indent=2),
+        json.dumps(picks_payload(as_of, locked, picks, locked_picks,
+                                 latest_cash, locked_cash), indent=2),
         encoding="utf-8",
     )
+    latest_top = "CASH" if latest_cash or not picks else picks[0]["ticker"]
+    locked_top = "CASH" if locked_cash or not locked_picks else locked_picks[0]["ticker"]
     print(f"wrote {OUT} | data {as_of} | locked {locked} | "
-          f"top: {picks[0]['ticker']} (locked: {locked_picks[0]['ticker']})")
+          f"daily: {latest_top} (locked: {locked_top})")
     print(f"wrote {PICKS_JSON}")
 
 

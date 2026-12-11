@@ -3,6 +3,9 @@
 S&P side is PIT. Nasdaq-100 side is current-membership only (eligible after 260 trading days),
 so this is a look-ahead/survivorship upper bound, not a PIT result. Weekly open-to-open top-1 and
 top-5, same costs as the S&P mu/sigma^2 study. Compares against the S&P-only baseline.
+
+The `*_cash` variants add the deployed rule: when no stock has a positive predicted weekly
+return, hold 100% cash for the week (0% cash return; trading costs still apply).
 """
 import json
 import math
@@ -85,7 +88,16 @@ def predictions(df):
     return out
 
 
-def backtest(preds, adj, dates, k, cost=COST):
+def backtest(preds, adj, dates, k, cost=COST, cash_if_nonpositive=False):
+    """Weekly top-k backtest; optionally hold 100% cash when nothing is positive.
+
+    With ``cash_if_nonpositive``, the model checks the best-ranked name's
+    predicted weekly return (mu).  Ranking is by mu / sigma^2, so a positive
+    mu anywhere implies a positive top score; a non-positive top mu therefore
+    means no stock in the cross-section has a positive predicted return.
+    Cash earns 0% for the week.  Liquidating an existing book into cash and
+    re-entering afterwards still pays the one-way cost on the traded fraction.
+    """
     pos = {d: i for i, d in enumerate(dates)}
     eq = CAPITAL_HKD / HKD_USD
     prev = set()
@@ -96,14 +108,25 @@ def backtest(preds, adj, dates, k, cost=COST):
         if i is None or i + 6 >= len(dates):
             continue
         t1, t2 = dates[i + 1], dates[i + 6]
+        ranked = g.sort_values("score", ascending=False)
+        best_mu = float(ranked.iloc[0]["mu"])
         picks = []
-        for tk in g.sort_values("score", ascending=False)["ticker"]:
+        for tk in ranked["ticker"]:
             if tk in adj.columns and pd.notna(adj.loc[t1, tk]) and pd.notna(adj.loc[t2, tk]) \
                     and adj.loc[t1, tk] > 0:
                 picks.append(tk)
                 if len(picks) == k:
                     break
         if not picks:
+            continue
+        if cash_if_nonpositive and best_mu <= 0:
+            turnover = 1.0 if prev else 0.0
+            net = -turnover * cost
+            eq *= (1 + net)
+            rows.append({"date": t2, "equity_hkd": eq * HKD_USD, "ret": net,
+                         "turnover": turnover, "n_held": 0, "picks": "",
+                         "extra": False, "cash": True})
+            prev = set()
             continue
         ret = float(np.mean([adj.loc[t2, tk] / adj.loc[t1, tk] - 1 for tk in picks]))
         cur = set(picks)
@@ -112,7 +135,8 @@ def backtest(preds, adj, dates, k, cost=COST):
         eq *= (1 + net)
         rows.append({"date": t2, "equity_hkd": eq * HKD_USD, "ret": net,
                      "turnover": turnover, "n_held": len(picks),
-                     "picks": "|".join(picks), "extra": any(tk in EXTRAS for tk in picks)})
+                     "picks": "|".join(picks), "extra": any(tk in EXTRAS for tk in picks),
+                     "cash": False})
         prev = cur
     return pd.DataFrame(rows).drop_duplicates("date").sort_values("date")
 
@@ -157,6 +181,8 @@ def metrics(df, bench, label, start):
         "sharpe": float(r.mean() / r.std(ddof=1) * math.sqrt(A)),
         "max_dd": float((d["equity_hkd"] / d["equity_hkd"].cummax() - 1).min()),
         "avg_turnover": float(d["turnover"].mean()),
+        "cash_weeks": int(d["cash"].sum()),
+        "invested_weeks": int((~d["cash"]).sum()),
         "extra_pick_weeks": int(d["extra"].sum()),
         "extra_pick_ret": float(d.loc[d["extra"], "ret"].mean()) if d["extra"].any() else None,
         "benchmark_cagr": float((b["benchmark_hkd"].iloc[-1] / CAPITAL_HKD) ** (A / len(b)) - 1),
@@ -179,15 +205,20 @@ def main():
 
     res = {"model": "adaptive Kalman mu/sigma^2",
            "universe": "S&P 500 PIT + current non-overlapping Nasdaq-100 names (upper bound)",
-           "note": "Nasdaq-100 side is current-membership only; exploratory"}
+           "note": "Nasdaq-100 side is current-membership only; exploratory",
+           "cash_rule": "hold 100% cash for the week when no stock has a positive "
+                        "predicted return (mu <= 0); cash earns 0%; costs charged "
+                        "when liquidating and re-entering"}
     for k in [1, 5]:
-        eq = backtest(preds, adj, dates, k)
-        res[f"k={k}"] = {"full": metrics(eq, bench, f"top-{k} full", RECORD_START),
-                         "holdout": metrics(eq, bench, f"top-{k} holdout", HOLD_START)}
-        f_, h_ = res[f"k={k}"]["full"], res[f"k={k}"]["holdout"]
-        print(f"k={k} full SR {f_['sharpe']:.3f} CAGR {f_['cagr']:.3f} MDD {f_['max_dd']:.3f} "
-              f"extra_weeks {f_['extra_pick_weeks']} | hold SR {h_['sharpe']:.3f} "
-              f"CAGR {h_['cagr']:.3f}", flush=True)
+        for cash_rule in (False, True):
+            eq = backtest(preds, adj, dates, k, cash_if_nonpositive=cash_rule)
+            key = f"k={k}" if not cash_rule else f"k={k}_cash"
+            res[key] = {"full": metrics(eq, bench, f"top-{k} full", RECORD_START),
+                        "holdout": metrics(eq, bench, f"top-{k} holdout", HOLD_START)}
+            f_, h_ = res[key]["full"], res[key]["holdout"]
+            print(f"{key} full SR {f_['sharpe']:.3f} CAGR {f_['cagr']:.3f} "
+                  f"MDD {f_['max_dd']:.3f} cash_weeks {f_['cash_weeks']} | "
+                  f"hold SR {h_['sharpe']:.3f} CAGR {h_['cagr']:.3f}", flush=True)
     save_json(OUTDIR / "ndx_union_kalman_results.json", res)
     print(json.dumps(res, indent=2, default=str))
 

@@ -2,8 +2,10 @@
   "signal_date": "2026-12-04",
   "valid_from": "2026-12-07",
   "valid_until": "2026-12-13",
-  "data_as_of": "2026-12-09",
-  "generated_at": "2026-12-10T11:19:43.051141+00:00",
+  "data_as_of": "2026-12-10",
+  "generated_at": "2026-12-11T05:08:49.864225+00:00",
+  "cash": false,
+  "cash_rule": "if no stock has a positive predicted return (mu > 0), hold 100% cash for the week; cash returns 0%",
   "picks": [
     {
       "rank": 1,
@@ -11,23 +13,26 @@
       "name": "Comcast Corporation Class A Common Stock",
       "sector": "Communication Services",
       "score_pct": 100.0,
-      "close": 27.17
+      "pred_ret": 0.035422,
+      "close": 26.28
     },
     {
       "rank": 2,
-      "ticker": "BR",
-      "name": "Broadridge Financial Solutions",
-      "sector": "Industrials",
-      "score_pct": 99.8,
-      "close": 196.15
-    },
-    {
-      "rank": 3,
       "ticker": "COP",
       "name": "ConocoPhillips",
       "sector": "Energy",
+      "score_pct": 99.8,
+      "pred_ret": 0.029049,
+      "close": 135.2
+    },
+    {
+      "rank": 3,
+      "ticker": "BR",
+      "name": "Broadridge Financial Solutions",
+      "sector": "Industrials",
       "score_pct": 99.6,
-      "close": 136.12
+      "pred_ret": 0.027872,
+      "close": 194.54
     },
     {
       "rank": 4,
@@ -35,7 +40,8 @@
       "name": "News Corp (Class A)",
       "sector": "Communication Services",
       "score_pct": 99.4,
-      "close": 26.94
+      "pred_ret": 0.028051,
+      "close": 26.36
     },
     {
       "rank": 5,
@@ -43,33 +49,38 @@
       "name": "Omnicom Group",
       "sector": "Communication Services",
       "score_pct": 99.2,
-      "close": 94.74
+      "pred_ret": 0.029434,
+      "close": 91.79
     }
   ],
+  "latest_cash": false,
   "latest_ranking": [
     {
       "rank": 1,
-      "ticker": "EXPD",
-      "name": "Expeditors International",
-      "sector": "Industrials",
+      "ticker": "LYB",
+      "name": "LyondellBasell",
+      "sector": "Materials",
       "score_pct": 100.0,
-      "close": 203.9
+      "pred_ret": 0.034377,
+      "close": 50.4
     },
     {
       "rank": 2,
-      "ticker": "COP",
-      "name": "ConocoPhillips",
+      "ticker": "APA",
+      "name": "APA Corporation",
       "sector": "Energy",
       "score_pct": 99.8,
-      "close": 136.12
+      "pred_ret": 0.032841,
+      "close": 43.58
     },
     {
       "rank": 3,
-      "ticker": "TMUS",
-      "name": "T-Mobile US, Inc. Common Stock",
-      "sector": "Communication Services",
+      "ticker": "EXPD",
+      "name": "Expeditors International",
+      "sector": "Industrials",
       "score_pct": 99.6,
-      "close": 163.15
+      "pred_ret": 0.031195,
+      "close": 200.59
     },
     {
       "rank": 4,
@@ -77,16 +88,18 @@
       "name": "CF Industries",
       "sector": "Materials",
       "score_pct": 99.4,
-      "close": 117.16
+      "pred_ret": 0.030183,
+      "close": 115.57
     },
     {
       "rank": 5,
-      "ticker": "APA",
-      "name": "APA Corporation",
+      "ticker": "MPC",
+      "name": "Marathon Petroleum",
       "sector": "Energy",
       "score_pct": 99.2,
-      "close": 44.89
+      "pred_ret": 0.030254,
+      "close": 358.23
     }
   ],
-  "latest_ranking_as_of": "2026-12-09"
+  "latest_ranking_as_of": "2026-12-10"
 }
