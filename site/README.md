@@ -1,16 +1,16 @@
 # 每週選股示範網站（靜態）
 
 `index.html` 由 `python -m analysis.generate_union_picks` 生成，內容包括：
-- 自適應 Kalman Filter 的最新每週排名（頭 5 名）
+- 自適應 Kalman Filter 的每週鎖定持倉（頭 5 名）
 - 模型運作簡介
 - 探索性回測參考
 - 風險聲明（非投資建議）
 
 `picks.json` 同時提供：
 - `picks`：每週鎖定的交易組合（供 `execution/` 的 Futu 模擬交易橋接讀取；網站不顯示）
-- `latest_ranking`：每日更新的最新排名（網站表格所示）
+- `latest_ranking`：每日更新的最新排名（只在 JSON 提供；網站表格顯示每週鎖定持倉）
 - `cash`：本週是否全倉現金。若該週所有股票預測回報 μ ≤ 0，模型不持貨，`picks` 為空，該週回報為 0%
-- `latest_cash`：最新一日排名是否全部股票預測回報 ≤ 0（只影響網站提示，不影響每週交易訊號）
+- `latest_cash`：最新一日排名是否全部股票預測回報 ≤ 0（JSON 研究欄位；不影響每週交易訊號）
 
 **現金規則**：模型每週按 μ/σ² 排序後，先檢查橫截面是否存在 μ > 0 的股票。
 若一隻都沒有，該週全倉現金（0% 回報）；下週再按新訊號決定是否重新入場。
@@ -32,9 +32,9 @@ cd site && python3 -m http.server 8000
 重建數據、特徵與排名，部署到 GitHub Pages，並在有新收市數據時把
 `site/index.html` / `site/picks.json` 快照 commit 回 `master`。
 
-頁面的「最新排名」每日按最新收市數據重新評分，所以每次到訪可能見到
-不同排名。執行交易時以 `picks.json` 的 `picks` 為準：那是於最後一個
-完整交易週收市後鎖定的組合，不會隨每日頁面排名改變。
+頁面表格與「本週模型持倉」使用同一個每週鎖定組合（`picks.json` 的 `picks`），
+於最後一個完整交易週收市後鎖定。每日更新只刷新資料、價格及狀態；
+`latest_ranking` 的每日排名只在 JSON 提供，供研究參考。
 
 如要在本機手動重新生成（使用本機 `data/` 的最新快照）：
 ```bash
@@ -73,7 +73,7 @@ git subtree push --prefix site origin gh-pages
 然後在 repo Settings → Pages 選擇 `gh-pages` 分支。
 
 ## 自動更新
-- 現時正式網站：GitHub Actions（見上），每日自動重建並部署；最新排名每日更新，交易組合每週鎖定。
+- 現時正式網站：GitHub Actions（見上），每日自動重建並部署；資料每日更新，交易組合每週鎖定。
 - 如要改排程或加部署目標，編輯 `.github/workflows/weekly-refresh.yml`。
 - 其他平台（Netlify / Cloudflare Pages / Vercel）仍可手動上傳 `site/`，
   但它們不會自動跟隨本 repo 的每日更新。
@@ -81,4 +81,4 @@ git subtree push --prefix site origin gh-pages
 ## 重要提醒
 - 呢個網站係**研究示範**，唔係投資建議，也不是持牌投資顧問服務。請保持私人/不公開，或先諮詢法律及合規意見；在香港公開發布選股內容可能涉及《證券及期貨條例》第 4 類受規管活動。
 - 模型只用免費數據，未包含已退市股票，存在存活偏差；回測屬探索性，未經預先註冊驗證。
-- 網站係靜態生成，顯示的係生成時嘅排名，唔係即時報價，亦不會自動交易。
+- 網站係靜態生成，顯示的係生成時嘅每週持倉，唔係即時報價，亦不會自動交易。

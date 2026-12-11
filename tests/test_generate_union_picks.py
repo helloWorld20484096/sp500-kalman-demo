@@ -92,6 +92,26 @@ def test_render_shows_cash_for_all_cash_signal():
     assert "本週交易訊號：全倉現金" in html
 
 
+def test_render_table_uses_locked_weekly_picks_not_daily_ranking():
+    locked = [
+        {"rank": 1, "ticker": "AAA", "name": "Locked A", "sector": "Tech",
+         "score_pct": 100.0, "pred_ret": 0.02, "close": 10.0},
+        {"rank": 2, "ticker": "BBB", "name": "Locked B", "sector": "Tech",
+         "score_pct": 99.0, "pred_ret": 0.01, "close": 20.0},
+    ]
+    daily = [
+        {"rank": 1, "ticker": "ZZZ", "name": "Daily Z", "sector": "Tech",
+         "score_pct": 100.0, "pred_ret": 0.03, "close": 30.0},
+    ]
+    html = render("2026-12-07", "2026-12-04", daily, locked)
+    assert '<div class="ticker">AAA</div>' in html
+    assert '<td class="ticker">AAA</td>' in html
+    assert '<td class="ticker">BBB</td>' in html
+    assert '<td class="ticker">ZZZ</td>' not in html
+    assert "本週模型持倉頭五位" in html
+    assert "最新排名頭五位" not in html
+
+
 def _backtest_case(mu: float):
     dates = pd.bdate_range("2026-01-05", periods=7)
     adj = pd.DataFrame({"AAA": np.linspace(100.0, 106.0, len(dates))}, index=dates)

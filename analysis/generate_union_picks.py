@@ -212,15 +212,25 @@ def render(
     valid_until = valid_from + timedelta(days=6)
     perf_raw = json.loads(PERF.read_text()) if PERF.exists() else {}
     perf = perf_raw.get("futu_fees_only", perf_raw)
-    rows = "\n".join(
-        f"""<tr class="{'top' if p['rank']==1 else ''}">
-          <td class="rank">{p['rank']}</td>
-          <td class="ticker">{p['ticker']}</td>
-          <td class="name">{p['name']}</td>
-          <td class="sector">{p['sector']}</td>
-          <td class="score"><span class="bar" style="--w:{p['score_pct']}%"></span>{p['score_pct']:.1f}<small>百分位</small></td>
-          <td class="price">{('US$%.2f' % p['close']) if p['close'] is not None else '—'}</td>
-        </tr>""" for p in picks)
+    if locked_cash:
+        rows = ("<tr class=\"top\">"
+                "<td class=\"rank\">—</td>"
+                "<td class=\"ticker\">CASH</td>"
+                "<td class=\"name\">全倉現金（本週無正預測回報股票）</td>"
+                "<td class=\"sector\">現金</td>"
+                "<td class=\"score\">—</td>"
+                "<td class=\"price\">—</td>"
+                "</tr>")
+    else:
+        rows = "\n".join(
+            f"""<tr class="{'top' if p['rank']==1 else ''}">
+              <td class="rank">{p['rank']}</td>
+              <td class="ticker">{p['ticker']}</td>
+              <td class="name">{p['name']}</td>
+              <td class="sector">{p['sector']}</td>
+              <td class="score"><span class="bar" style="--w:{p['score_pct']}%"></span>{p['score_pct']:.1f}<small>百分位</small></td>
+              <td class="price">{('US$%.2f' % p['close']) if p['close'] is not None else '—'}</td>
+            </tr>""" for p in locked_picks)
     top = (locked_picks[0] if locked_picks
            else {"ticker": "—", "name": "—", "score_pct": 0, "close": None, "sector": "—"})
     if locked_cash:
@@ -242,14 +252,13 @@ def render(
         top_caption = "按 μ/σ²（預測回報 ÷ 預測方差）的橫截面百分位（100 = 最高）"
         signal_html = (f'<div class="status ok">本週交易訊號：#1 {top["ticker"]}'
                        '（全倉，持有 5 個交易日）</div>')
-    if latest_cash:
-        ranking_note = ("今日全部股票預測回報 ≤ 0；按現金規則，模型今日不會持貨。"
-                        "下表只列相對排名（百分位越接近 100 代表相對越強）。")
-        if not locked_cash:
-            ranking_note += "本週交易訊號仍以上方每週鎖定組合為準。"
+    if locked_cash:
+        ranking_note = ("本週所有股票預測回報 ≤ 0，模型全倉現金（0% 回報）。"
+                        "本表與上方「本週模型持倉」為同一個每週鎖定訊號。")
     else:
-        ranking_note = ("按 μ/σ² 分數由高至低排列；百分位越接近 100，代表風險調整後相對越強。"
-                        "此表每日以最新收市數據重新評分，只供參考。")
+        ranking_note = ("本表與上方「本週模型持倉」為同一個每週鎖定訊號；"
+                        "按 μ/σ² 由高至低排列，於最後一個完整交易週收市後鎖定。"
+                        "資料每日更新，但持倉在下一週前不變。")
     perf_html = ""
     if perf:
         perf_html = (f"<div class='perf'><div><b>{perf['cagr']*100:.1f}%</b><span>CAGR（探索性回測）</span></div>"
@@ -281,7 +290,7 @@ def render(
         "__TOP_BADGES__": top_badges,
         "__TOP_SCORE_CAPTION__": top_caption,
         "__SIGNAL_HTML__": signal_html,
-        "__SHARE_LABEL__": "分享本週訊號（現金）" if locked_cash else "分享最新名單",
+        "__SHARE_LABEL__": "分享本週訊號（現金）" if locked_cash else "分享本週持倉",
         "__RANKING_NOTE__": ranking_note,
         "__WEEKS__": str(int(perf.get("weeks", 0))) if perf else "—",
         "__CASH_WEEKS__": str(int(perf.get("cash_weeks", 0))) if perf else "—",

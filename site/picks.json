@@ -3,7 +3,7 @@
   "valid_from": "2026-12-07",
   "valid_until": "2026-12-13",
   "data_as_of": "2026-12-10",
-  "generated_at": "2026-12-11T05:08:49.864225+00:00",
+  "generated_at": "2026-12-11T06:38:09.997257+00:00",
   "cash": false,
   "cash_rule": "if no stock has a positive predicted return (mu > 0), hold 100% cash for the week; cash returns 0%",
   "picks": [

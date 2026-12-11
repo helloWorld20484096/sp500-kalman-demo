@@ -141,7 +141,7 @@
 </head>
 <body>
 <div class="wrap">
-  <span class="eyebrow"><span class="dot"></span>研究示範 · 每日更新 · 每週換股 · 非投資建議</span>
+  <span class="eyebrow"><span class="dot"></span>研究示範 · 每日更新數據 · 每週鎖定持倉 · 非投資建議</span>
   <h1>今個星期，<span class="accent">Kalman 模型</span>揀邊幾隻美股？</h1>
   <p class="sub">用自適應 Kalman Filter（池化動態線性回歸）為標普 500 及納指 100（非重疊部分）股票每週排名。訊號喺每週最後一個交易日收市後產生，下一個交易日開市執行。以下只係模型排名，<b>唔係投資建議</b>。</p>
   <div class="meta">
@@ -149,11 +149,11 @@
     <span class="pill">每日更新 · 美股收市後刷新</span>
     <span class="pill">交易策略：每週再平衡</span>
     <span class="pill">40 個價量及行業特徵</span>
-    <span class="pill">產生時間：2026-12-11 05:08 UTC</span>
+    <span class="pill">產生時間：2026-12-11 06:38 UTC</span>
   </div>
-  <p class="section-sub" style="margin-top:10px">排名每日在美股收市後按最新數據重新評分，所以每次到訪可能見到不同排名；模型交易策略為每週換股。</p>
+  <p class="section-sub" style="margin-top:10px">持倉在每週最後一個交易日收市後鎖定，下一個交易日開市執行；每日只更新資料與價格，持倉在下一週前不變。</p>
   <nav class="jump" aria-label="頁內導覽">
-    <a href="#picks">最新排名</a>
+    <a href="#picks">本週持倉</a>
     <a href="#method">模型</a>
     <a href="#perf">回測</a>
     <a href="#risk">風險聲明</a>
@@ -170,67 +170,67 @@
       <div class="scoreline"><b>100.0</b><span>按 μ/σ²（預測回報 ÷ 預測方差）的橫截面百分位（100 = 最高）</span></div>
       <div class="track"><div class="fill"></div></div>
       <div class="status ok">本週交易訊號：#1 CMCSA（全倉，持有 5 個交易日）</div>
-      <button class="btn" id="share" type="button" aria-label="分享最新名單" style="margin-top:16px">分享最新名單</button>
+      <button class="btn" id="share" type="button" aria-label="分享本週持倉" style="margin-top:16px">分享本週持倉</button>
     </div>
     <details class="card method" id="method" open>
       <summary>模型如何運作</summary>
       <ul class="plain">
         <li><b>狀態：</b>特徵係數 β<sub>t</sub> 隨時間隨機遊走。</li>
         <li><b>更新：</b>每週用橫截面回報更新；q / r 用 innovation（預測誤差）同協方差匹配自動調節，並設上下限防止爆走。</li>
-        <li><b>選股：</b>按 <b>μ/σ²</b>（預測回報 ÷ 預測方差）排序；模型只買第 1 名；網站展示頭 5 名，回測卡以第 1 名（全倉）計算。</li>
+        <li><b>選股：</b>按 <b>μ/σ²</b>（預測回報 ÷ 預測方差）排序；模型只買第 1 名；網站展示本週頭 5 名，回測卡以第 1 名（全倉）計算。</li>
         <li><b>現金規則：</b>若該週<b>沒有任何股票</b>的預測回報 μ 為正，模型<b>全倉現金</b>，該週回報為 0%（現金不計息）；由持股轉現金及之後再入場，仍各計一次交易成本。</li>
         <li><b>執行：</b>週五收市出訊號，下週一開市買入，持有 5 個交易日；現金週則不持貨。</li>
       </ul>
     </details>
   </div>
 
-  <h2 class="section-title" id="picks">最新排名頭五位</h2>
-  <p class="section-sub">按 μ/σ² 分數由高至低排列；百分位越接近 100，代表風險調整後相對越強。此表每日以最新收市數據重新評分，只供參考。</p>
+  <h2 class="section-title" id="picks">本週模型持倉頭五位</h2>
+  <p class="section-sub">本表與上方「本週模型持倉」為同一個每週鎖定訊號；按 μ/σ² 由高至低排列，於最後一個完整交易週收市後鎖定。資料每日更新，但持倉在下一週前不變。</p>
   <div class="card" style="padding:10px 18px">
     <div class="table-wrap">
       <table class="picks-table">
         <thead><tr><th>#</th><th>代號</th><th>公司</th><th>行業</th><th>μ/σ² 分數</th><th style="text-align:right">最新收市價</th></tr></thead>
         <tbody>
           <tr class="top">
-          <td class="rank">1</td>
-          <td class="ticker">LYB</td>
-          <td class="name">LyondellBasell</td>
-          <td class="sector">Materials</td>
-          <td class="score"><span class="bar" style="--w:100.0%"></span>100.0<small>百分位</small></td>
-          <td class="price">US$50.40</td>
-        </tr>
+              <td class="rank">1</td>
+              <td class="ticker">CMCSA</td>
+              <td class="name">Comcast Corporation Class A Common Stock</td>
+              <td class="sector">Communication Services</td>
+              <td class="score"><span class="bar" style="--w:100.0%"></span>100.0<small>百分位</small></td>
+              <td class="price">US$26.28</td>
+            </tr>
 <tr class="">
-          <td class="rank">2</td>
-          <td class="ticker">APA</td>
-          <td class="name">APA Corporation</td>
-          <td class="sector">Energy</td>
-          <td class="score"><span class="bar" style="--w:99.8%"></span>99.8<small>百分位</small></td>
-          <td class="price">US$43.58</td>
-        </tr>
+              <td class="rank">2</td>
+              <td class="ticker">COP</td>
+              <td class="name">ConocoPhillips</td>
+              <td class="sector">Energy</td>
+              <td class="score"><span class="bar" style="--w:99.8%"></span>99.8<small>百分位</small></td>
+              <td class="price">US$135.20</td>
+            </tr>
 <tr class="">
-          <td class="rank">3</td>
-          <td class="ticker">EXPD</td>
-          <td class="name">Expeditors International</td>
-          <td class="sector">Industrials</td>
-          <td class="score"><span class="bar" style="--w:99.6%"></span>99.6<small>百分位</small></td>
-          <td class="price">US$200.59</td>
-        </tr>
+              <td class="rank">3</td>
+              <td class="ticker">BR</td>
+              <td class="name">Broadridge Financial Solutions</td>
+              <td class="sector">Industrials</td>
+              <td class="score"><span class="bar" style="--w:99.6%"></span>99.6<small>百分位</small></td>
+              <td class="price">US$194.54</td>
+            </tr>
 <tr class="">
-          <td class="rank">4</td>
-          <td class="ticker">CF</td>
-          <td class="name">CF Industries</td>
-          <td class="sector">Materials</td>
-          <td class="score"><span class="bar" style="--w:99.4%"></span>99.4<small>百分位</small></td>
-          <td class="price">US$115.57</td>
-        </tr>
+              <td class="rank">4</td>
+              <td class="ticker">NWSA</td>
+              <td class="name">News Corp (Class A)</td>
+              <td class="sector">Communication Services</td>
+              <td class="score"><span class="bar" style="--w:99.4%"></span>99.4<small>百分位</small></td>
+              <td class="price">US$26.36</td>
+            </tr>
 <tr class="">
-          <td class="rank">5</td>
-          <td class="ticker">MPC</td>
-          <td class="name">Marathon Petroleum</td>
-          <td class="sector">Energy</td>
-          <td class="score"><span class="bar" style="--w:99.2%"></span>99.2<small>百分位</small></td>
-          <td class="price">US$358.23</td>
-        </tr>
+              <td class="rank">5</td>
+              <td class="ticker">OMC</td>
+              <td class="name">Omnicom Group</td>
+              <td class="sector">Communication Services</td>
+              <td class="score"><span class="bar" style="--w:99.2%"></span>99.2<small>百分位</small></td>
+              <td class="price">US$91.79</td>
+            </tr>
         </tbody>
       </table>
     </div>
@@ -253,7 +253,7 @@
   <script type="application/json" id="locked-picks">{"signal_date": "2026-12-04", "valid_from": "2026-12-07", "valid_until": "2026-12-13", "cash": false, "picks": [{"rank": 1, "ticker": "CMCSA", "name": "Comcast Corporation Class A Common Stock", "sector": "Communication Services", "score_pct": 100.0, "pred_ret": 0.035422, "close": 26.28}, {"rank": 2, "ticker": "COP", "name": "ConocoPhillips", "sector": "Energy", "score_pct": 99.8, "pred_ret": 0.029049, "close": 135.2}, {"rank": 3, "ticker": "BR", "name": "Broadridge Financial Solutions", "sector": "Industrials", "score_pct": 99.6, "pred_ret": 0.027872, "close": 194.54}, {"rank": 4, "ticker": "NWSA", "name": "News Corp (Class A)", "sector": "Communication Services", "score_pct": 99.4, "pred_ret": 0.028051, "close": 26.36}, {"rank": 5, "ticker": "OMC", "name": "Omnicom Group", "sector": "Communication Services", "score_pct": 99.2, "pred_ret": 0.029434, "close": 91.79}]}</script>
   <footer>
     資料來源：Yahoo Finance 價格（經 yfinance）、iShares IWV 現時成分、fja05680 標普 500 歷史成分、Nasdaq-100 現時成分（Nasdaq API）。模型：池化自適應 Kalman Filter（隨機遊走係數、創新基礎 q/r 調節）。
-    產生時間：2026-12-11 05:08 UTC。本頁為靜態研究示範，不提供即時報價，亦不執行交易。
+    產生時間：2026-12-11 06:38 UTC。本頁為靜態研究示範，不提供即時報價，亦不執行交易。
   </footer>
 </div>
 <script>
@@ -262,7 +262,7 @@
   if (share) {
     share.addEventListener('click', async function () {
       var data = { title: document.title,
-                   text: '最新 Kalman 模型首選：CMCSA',
+                   text: '本週 Kalman 模型持倉：CMCSA',
                    url: location.href };
       try {
         if (navigator.share) { await navigator.share(data); }
