@@ -145,11 +145,11 @@
   <h1>今個星期，<span class="accent">Kalman 模型</span>揀邊幾隻美股？</h1>
   <p class="sub">用自適應 Kalman Filter（池化動態線性回歸）為標普 500 及納指 100（非重疊部分）股票每週排名。訊號喺每週最後一個交易日收市後產生，下一個交易日開市執行。以下只係模型排名，<b>唔係投資建議</b>。</p>
   <div class="meta">
-    <span class="pill">資料截至：2026-12-10</span>
+    <span class="pill">資料截至：2026-12-11</span>
     <span class="pill">每日更新 · 美股收市後刷新</span>
     <span class="pill">交易策略：每週再平衡</span>
     <span class="pill">40 個價量及行業特徵</span>
-    <span class="pill">產生時間：2026-12-11 06:38 UTC</span>
+    <span class="pill">產生時間：2026-12-12 12:27 UTC</span>
   </div>
   <p class="section-sub" style="margin-top:10px">持倉在每週最後一個交易日收市後鎖定，下一個交易日開市執行；每日只更新資料與價格，持倉在下一週前不變。</p>
   <nav class="jump" aria-label="頁內導覽">
@@ -162,14 +162,14 @@
   <div class="grid">
     <div class="card hero">
       <div class="kicker">本週模型持倉</div>
-      <div class="ticker">CMCSA</div>
-      <div class="company">Comcast Corporation Class A Common Stock · Communication Services</div>
+      <div class="ticker">PSX</div>
+      <div class="company">Phillips 66 · Energy</div>
       <div class="badges">
-        <span class="badge hot">排名 #1</span><span class="badge">最新收市價 US$26.28</span><span class="badge">風險調整分數百分位 100.0</span>
+        <span class="badge hot">排名 #1</span><span class="badge">最新收市價 US$236.42</span><span class="badge">風險調整分數百分位 100.0</span>
       </div>
       <div class="scoreline"><b>100.0</b><span>按 μ/σ²（預測回報 ÷ 預測方差）的橫截面百分位（100 = 最高）</span></div>
       <div class="track"><div class="fill"></div></div>
-      <div class="status ok">本週交易訊號：#1 CMCSA（全倉，持有 5 個交易日）</div>
+      <div class="status ok">本週交易訊號：#1 PSX（全倉，持有 5 個交易日）</div>
       <button class="btn" id="share" type="button" aria-label="分享本週持倉" style="margin-top:16px">分享本週持倉</button>
     </div>
     <details class="card method" id="method" open>
@@ -193,43 +193,43 @@
         <tbody>
           <tr class="top">
               <td class="rank">1</td>
-              <td class="ticker">CMCSA</td>
-              <td class="name">Comcast Corporation Class A Common Stock</td>
-              <td class="sector">Communication Services</td>
+              <td class="ticker">PSX</td>
+              <td class="name">Phillips 66</td>
+              <td class="sector">Energy</td>
               <td class="score"><span class="bar" style="--w:100.0%"></span>100.0<small>百分位</small></td>
-              <td class="price">US$26.28</td>
+              <td class="price">US$236.42</td>
             </tr>
 <tr class="">
               <td class="rank">2</td>
-              <td class="ticker">COP</td>
-              <td class="name">ConocoPhillips</td>
+              <td class="ticker">APA</td>
+              <td class="name">APA Corporation</td>
               <td class="sector">Energy</td>
               <td class="score"><span class="bar" style="--w:99.8%"></span>99.8<small>百分位</small></td>
-              <td class="price">US$135.20</td>
+              <td class="price">US$39.98</td>
             </tr>
 <tr class="">
               <td class="rank">3</td>
-              <td class="ticker">BR</td>
-              <td class="name">Broadridge Financial Solutions</td>
-              <td class="sector">Industrials</td>
+              <td class="ticker">MPC</td>
+              <td class="name">Marathon Petroleum</td>
+              <td class="sector">Energy</td>
               <td class="score"><span class="bar" style="--w:99.6%"></span>99.6<small>百分位</small></td>
-              <td class="price">US$194.54</td>
+              <td class="price">US$347.71</td>
             </tr>
 <tr class="">
               <td class="rank">4</td>
-              <td class="ticker">NWSA</td>
-              <td class="name">News Corp (Class A)</td>
-              <td class="sector">Communication Services</td>
+              <td class="ticker">CF</td>
+              <td class="name">CF Industries</td>
+              <td class="sector">Materials</td>
               <td class="score"><span class="bar" style="--w:99.4%"></span>99.4<small>百分位</small></td>
-              <td class="price">US$26.36</td>
+              <td class="price">US$107.03</td>
             </tr>
 <tr class="">
               <td class="rank">5</td>
-              <td class="ticker">OMC</td>
-              <td class="name">Omnicom Group</td>
-              <td class="sector">Communication Services</td>
+              <td class="ticker">EOG</td>
+              <td class="name">EOG Resources</td>
+              <td class="sector">Energy</td>
               <td class="score"><span class="bar" style="--w:99.2%"></span>99.2<small>百分位</small></td>
-              <td class="price">US$91.79</td>
+              <td class="price">US$140.00</td>
             </tr>
         </tbody>
       </table>
@@ -250,10 +250,10 @@
     <p>如果你打算公開發布選股內容，請先諮詢法律及合規意見（香港證券及期貨條例下的第 4 類受規管活動）。</p>
   </div>
 
-  <script type="application/json" id="locked-picks">{"signal_date": "2026-12-04", "valid_from": "2026-12-07", "valid_until": "2026-12-13", "cash": false, "picks": [{"rank": 1, "ticker": "CMCSA", "name": "Comcast Corporation Class A Common Stock", "sector": "Communication Services", "score_pct": 100.0, "pred_ret": 0.035422, "close": 26.28}, {"rank": 2, "ticker": "COP", "name": "ConocoPhillips", "sector": "Energy", "score_pct": 99.8, "pred_ret": 0.029049, "close": 135.2}, {"rank": 3, "ticker": "BR", "name": "Broadridge Financial Solutions", "sector": "Industrials", "score_pct": 99.6, "pred_ret": 0.027872, "close": 194.54}, {"rank": 4, "ticker": "NWSA", "name": "News Corp (Class A)", "sector": "Communication Services", "score_pct": 99.4, "pred_ret": 0.028051, "close": 26.36}, {"rank": 5, "ticker": "OMC", "name": "Omnicom Group", "sector": "Communication Services", "score_pct": 99.2, "pred_ret": 0.029434, "close": 91.79}]}</script>
+  <script type="application/json" id="locked-picks">{"signal_date": "2026-12-11", "valid_from": "2026-12-14", "valid_until": "2026-12-20", "cash": false, "picks": [{"rank": 1, "ticker": "PSX", "name": "Phillips 66", "sector": "Energy", "score_pct": 100.0, "pred_ret": 0.039384, "close": 236.42}, {"rank": 2, "ticker": "APA", "name": "APA Corporation", "sector": "Energy", "score_pct": 99.8, "pred_ret": 0.039275, "close": 39.98}, {"rank": 3, "ticker": "MPC", "name": "Marathon Petroleum", "sector": "Energy", "score_pct": 99.6, "pred_ret": 0.039637, "close": 347.71}, {"rank": 4, "ticker": "CF", "name": "CF Industries", "sector": "Materials", "score_pct": 99.4, "pred_ret": 0.036909, "close": 107.03}, {"rank": 5, "ticker": "EOG", "name": "EOG Resources", "sector": "Energy", "score_pct": 99.2, "pred_ret": 0.036234, "close": 140.0}]}</script>
   <footer>
     資料來源：Yahoo Finance 價格（經 yfinance）、iShares IWV 現時成分、fja05680 標普 500 歷史成分、Nasdaq-100 現時成分（Nasdaq API）。模型：池化自適應 Kalman Filter（隨機遊走係數、創新基礎 q/r 調節）。
-    產生時間：2026-12-11 06:38 UTC。本頁為靜態研究示範，不提供即時報價，亦不執行交易。
+    產生時間：2026-12-12 12:27 UTC。本頁為靜態研究示範，不提供即時報價，亦不執行交易。
   </footer>
 </div>
 <script>
@@ -262,7 +262,7 @@
   if (share) {
     share.addEventListener('click', async function () {
       var data = { title: document.title,
-                   text: '本週 Kalman 模型持倉：CMCSA',
+                   text: '本週 Kalman 模型持倉：PSX',
                    url: location.href };
       try {
         if (navigator.share) { await navigator.share(data); }

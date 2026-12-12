@@ -1,68 +1,20 @@
 {
-  "signal_date": "2026-12-04",
-  "valid_from": "2026-12-07",
-  "valid_until": "2026-12-13",
-  "data_as_of": "2026-12-10",
-  "generated_at": "2026-12-11T06:38:09.997257+00:00",
+  "signal_date": "2026-12-11",
+  "valid_from": "2026-12-14",
+  "valid_until": "2026-12-20",
+  "data_as_of": "2026-12-11",
+  "generated_at": "2026-12-12T12:27:53.662405+00:00",
   "cash": false,
   "cash_rule": "if no stock has a positive predicted return (mu > 0), hold 100% cash for the week; cash returns 0%",
   "picks": [
     {
       "rank": 1,
-      "ticker": "CMCSA",
-      "name": "Comcast Corporation Class A Common Stock",
-      "sector": "Communication Services",
-      "score_pct": 100.0,
-      "pred_ret": 0.035422,
-      "close": 26.28
-    },
-    {
-      "rank": 2,
-      "ticker": "COP",
-      "name": "ConocoPhillips",
+      "ticker": "PSX",
+      "name": "Phillips 66",
       "sector": "Energy",
-      "score_pct": 99.8,
-      "pred_ret": 0.029049,
-      "close": 135.2
-    },
-    {
-      "rank": 3,
-      "ticker": "BR",
-      "name": "Broadridge Financial Solutions",
-      "sector": "Industrials",
-      "score_pct": 99.6,
-      "pred_ret": 0.027872,
-      "close": 194.54
-    },
-    {
-      "rank": 4,
-      "ticker": "NWSA",
-      "name": "News Corp (Class A)",
-      "sector": "Communication Services",
-      "score_pct": 99.4,
-      "pred_ret": 0.028051,
-      "close": 26.36
-    },
-    {
-      "rank": 5,
-      "ticker": "OMC",
-      "name": "Omnicom Group",
-      "sector": "Communication Services",
-      "score_pct": 99.2,
-      "pred_ret": 0.029434,
-      "close": 91.79
-    }
-  ],
-  "latest_cash": false,
-  "latest_ranking": [
-    {
-      "rank": 1,
-      "ticker": "LYB",
-      "name": "LyondellBasell",
-      "sector": "Materials",
       "score_pct": 100.0,
-      "pred_ret": 0.034377,
-      "close": 50.4
+      "pred_ret": 0.039384,
+      "close": 236.42
     },
     {
       "rank": 2,
@@ -70,17 +22,17 @@
       "name": "APA Corporation",
       "sector": "Energy",
       "score_pct": 99.8,
-      "pred_ret": 0.032841,
-      "close": 43.58
+      "pred_ret": 0.039275,
+      "close": 39.98
     },
     {
       "rank": 3,
-      "ticker": "EXPD",
-      "name": "Expeditors International",
-      "sector": "Industrials",
+      "ticker": "MPC",
+      "name": "Marathon Petroleum",
+      "sector": "Energy",
       "score_pct": 99.6,
-      "pred_ret": 0.031195,
-      "close": 200.59
+      "pred_ret": 0.039637,
+      "close": 347.71
     },
     {
       "rank": 4,
@@ -88,18 +40,66 @@
       "name": "CF Industries",
       "sector": "Materials",
       "score_pct": 99.4,
-      "pred_ret": 0.030183,
-      "close": 115.57
+      "pred_ret": 0.036909,
+      "close": 107.03
     },
     {
       "rank": 5,
+      "ticker": "EOG",
+      "name": "EOG Resources",
+      "sector": "Energy",
+      "score_pct": 99.2,
+      "pred_ret": 0.036234,
+      "close": 140.0
+    }
+  ],
+  "latest_cash": false,
+  "latest_ranking": [
+    {
+      "rank": 1,
+      "ticker": "PSX",
+      "name": "Phillips 66",
+      "sector": "Energy",
+      "score_pct": 100.0,
+      "pred_ret": 0.039384,
+      "close": 236.42
+    },
+    {
+      "rank": 2,
+      "ticker": "APA",
+      "name": "APA Corporation",
+      "sector": "Energy",
+      "score_pct": 99.8,
+      "pred_ret": 0.039275,
+      "close": 39.98
+    },
+    {
+      "rank": 3,
       "ticker": "MPC",
       "name": "Marathon Petroleum",
       "sector": "Energy",
+      "score_pct": 99.6,
+      "pred_ret": 0.039637,
+      "close": 347.71
+    },
+    {
+      "rank": 4,
+      "ticker": "CF",
+      "name": "CF Industries",
+      "sector": "Materials",
+      "score_pct": 99.4,
+      "pred_ret": 0.036909,
+      "close": 107.03
+    },
+    {
+      "rank": 5,
+      "ticker": "EOG",
+      "name": "EOG Resources",
+      "sector": "Energy",
       "score_pct": 99.2,
-      "pred_ret": 0.030254,
-      "close": 358.23
+      "pred_ret": 0.036234,
+      "close": 140.0
     }
   ],
-  "latest_ranking_as_of": "2026-12-10"
+  "latest_ranking_as_of": "2026-12-11"
 }
